@@ -282,7 +282,7 @@ async function ensureDrive(){
     if(await circuitpyDir.requestPermission({mode:'readwrite'})==='granted')return circuitpyDir;
     circuitpyDir=null;
   }
-  status('📂 Première fois : dans la fenêtre qui s’ouvre, choisissez le lecteur CIRCUITPY (le lecteur USB de l’ESP32, il s’appelle CIRCUITPY). Une seule fois — la page s’en souviendra ensuite.','');
+  status('📂 Première fois : dans la fenêtre qui s’ouvre, choisissez le lecteur de l’ESP32 (il s’appelle ESPC3, ou CIRCUITPY). Une seule fois — la page s’en souviendra ensuite.','');
   circuitpyDir=await window.showDirectoryPicker({id:'circuitpy',mode:'readwrite'});
   await idbSaveHandle(circuitpyDir);
   return circuitpyDir;
@@ -290,13 +290,14 @@ async function ensureDrive(){
 async function driveRead(name){try{const h=await circuitpyDir.getFileHandle(name);return await(await h.getFile()).text();}catch(e){return null;}}
 async function driveWrite(name,text){const h=await circuitpyDir.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(text);await w.close();}
 async function driveLooksLikeCircuitpy(){
+  if(/^(circuitpy|espc3|esp32)/i.test(circuitpyDir.name||''))return true;
   for(const n of ['code.py','boot.py','lib']){try{await circuitpyDir.getFileHandle(n);return true;}catch(e){}try{await circuitpyDir.getDirectoryHandle(n);return true;}catch(e){}}
   return false;
 }
 function stampNow(){const d=new Date();const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+'-'+z(d.getMinutes())+'-'+z(d.getSeconds());}
 async function sendCodeByDrive(code){
   const dir=await ensureDrive();
-  if(!await driveLooksLikeCircuitpy()){status('⚠️ Ce dossier ne ressemble pas au lecteur CIRCUITPY (ni code.py, ni boot.py, ni lib) — choisissez le lecteur CIRCUITPY de l’ESP32.','error');circuitpyDir=null;return false;}
+  if(!await driveLooksLikeCircuitpy()){status('⚠️ Ce dossier ne ressemble pas au lecteur de l’ESP32 (ni ESPC3/CIRCUITPY, ni code.py, ni boot.py, ni lib) — choisissez le lecteur ESPC3 de l’ESP32.','error');circuitpyDir=null;return false;}
   const stamp=stampNow();
   const old=await driveRead('code.py');
   if(old!==null&&old.trim()!==''){
