@@ -268,14 +268,62 @@ async function sendCodeToEsp(code){
     else{status('⚠️ Code envoyé, mais pas de confirmation « OK » de l’ESP32. Vérifiez le branchement.','error');}
   }catch(e){status('❌ Envoi impossible : '+(e.message||e),'error');}
 }
-document.querySelector('.send').addEventListener('click',async()=>{
-  if(!esp.connected){
-    status('🔌 ESP32 non connecté — choisissez-le dans la liste USB…','');
-    const ok=await connectEsp();
-    if(!ok)return;
+// --- Envoi par le lecteur USB CIRCUITPY (méthode principale) ---
+// 1) l'ancien code.py est copié en code_AAAA-MM-JJ_HH-MM-SS.py, 2) le nouveau
+// code remplace code.py, 3) CircuitPython relance le programme tout seul.
+// Le dossier du lecteur est mémorisé (IndexedDB) pour ne pas le redemander.
+let circuitpyDir=null;
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('kamille',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbSaveHandle(h){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction('handles','readwrite');tx.objectStore('handles').put(h,'circuitpy');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
+async function idbLoadHandle(){try{const db=await idbOpen();return await new Promise((res,rej)=>{const tx=db.transaction('handles','readonly');const q=tx.objectStore('handles').get('circuitpy');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});}catch(e){return null;}}
+async function ensureDrive(){
+  if(circuitpyDir){
+    if(await circuitpyDir.queryPermission({mode:'readwrite'})==='granted')return circuitpyDir;
+    if(await circuitpyDir.requestPermission({mode:'readwrite'})==='granted')return circuitpyDir;
+    circuitpyDir=null;
   }
+  circuitpyDir=await window.showDirectoryPicker({id:'circuitpy',mode:'readwrite'});
+  await idbSaveHandle(circuitpyDir);
+  return circuitpyDir;
+}
+async function driveRead(name){try{const h=await circuitpyDir.getFileHandle(name);return await(await h.getFile()).text();}catch(e){return null;}}
+async function driveWrite(name,text){const h=await circuitpyDir.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(text);await w.close();}
+async function driveLooksLikeCircuitpy(){
+  for(const n of ['code.py','boot.py','lib']){try{await circuitpyDir.getFileHandle(n);return true;}catch(e){}try{await circuitpyDir.getDirectoryHandle(n);return true;}catch(e){}}
+  return false;
+}
+function stampNow(){const d=new Date();const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+'-'+z(d.getMinutes())+'-'+z(d.getSeconds());}
+async function sendCodeByDrive(code){
+  const dir=await ensureDrive();
+  if(!await driveLooksLikeCircuitpy()){status('⚠️ Ce dossier ne ressemble pas au lecteur CIRCUITPY (ni code.py, ni boot.py, ni lib) — choisissez le lecteur CIRCUITPY de l’ESP32.','error');circuitpyDir=null;return false;}
+  const stamp=stampNow();
+  const old=await driveRead('code.py');
+  if(old!==null&&old.trim()!==''){
+    await driveWrite('code_'+stamp+'.py',old);
+    status('💾 Ancien code.py sauvegardé sous code_'+stamp+'.py — écriture du nouveau code…','');
+  }
+  await driveWrite('code.py',code);
+  if(esp.connected){try{await esp.writer.write(new TextEncoder().encode('\x03\x04'));}catch(e){}}
+  status('✅ Nouveau code.py écrit sur l’ESP32, il s’exécute.'+(old!==null&&old.trim()!==''?' Ancien code sauvegardé sous code_'+stamp+'.py.':''),'success');
+  return true;
+}
+document.querySelector('.send').addEventListener('click',async()=>{
   const code=$('code').value;
   if(!code.trim()){status('⚠️ Il n’y a pas de code à envoyer — générez-en un d’abord.','error');return;}
-  await sendCodeToEsp(code);
+  if(!window.showDirectoryPicker){
+    status('🔌 Ce navigateur ne permet pas d’écrire sur le lecteur USB — envoi par le port série…','');
+    if(!esp.connected){const ok=await connectEsp();if(!ok)return;}
+    await sendCodeToEsp(code);
+    return;
+  }
+  try{
+    const done=await sendCodeByDrive(code);
+    if(done)return;
+    status('Envoi annulé — aucun code envoyé.','error');
+  }catch(e){
+    if(e&&e.name==='AbortError'){status('Envoi annulé — aucun code envoyé.','error');}
+    else{status('❌ Écriture sur le lecteur impossible : '+(e.message||e),'error');}
+  }
 });
+(async()=>{circuitpyDir=await idbLoadHandle();})();
 </script></body></html>
