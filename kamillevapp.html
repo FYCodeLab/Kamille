@@ -282,6 +282,7 @@ async function ensureDrive(){
     if(await circuitpyDir.requestPermission({mode:'readwrite'})==='granted')return circuitpyDir;
     circuitpyDir=null;
   }
+  status('📂 Première fois : dans la fenêtre qui s’ouvre, choisissez le lecteur CIRCUITPY (le lecteur USB de l’ESP32, il s’appelle CIRCUITPY). Une seule fois — la page s’en souviendra ensuite.','');
   circuitpyDir=await window.showDirectoryPicker({id:'circuitpy',mode:'readwrite'});
   await idbSaveHandle(circuitpyDir);
   return circuitpyDir;
