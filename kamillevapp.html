@@ -190,7 +190,7 @@ $('generate').addEventListener('click',async()=>{
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);status('📋 Code copié.','success')}catch{status('Copie indisponible : sélectionnez le texte dans l’éditeur.','error')}};$('download').onclick=()=>{const blob=new Blob([$('code').value],{type:'text/x-python;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='code.py';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('⬇️ Fichier code.py téléchargé.','success')};
 // Cable Pip: on green Send button click, show the animated Pip for 8s, then back to the still one.
 // The button stays disabled (test mode, no ESP32 connection), so the click is caught on its parent .send-group.
-const pipSendImg=$('pipSend');const pipStill='assets/pip-board2.gif';const pipAnimated='assets/pip-animated2.gif';let pipTimer=null;const pipPreload=new Image();pipPreload.src=pipAnimated;
+const pipSendImg=$('pipSend');const pipStill='assets/pip-board2.gif';const pipAnimated='assets/pip-animated3.gif';let pipTimer=null;const pipPreload=new Image();pipPreload.src=pipAnimated;
 function animatePip(){if(!pipSendImg)return;pipSendImg.src=pipAnimated+'?t='+Date.now();clearTimeout(pipTimer);pipTimer=setTimeout(()=>{pipSendImg.src=pipStill;},8000);}
 document.querySelector('.send-group').addEventListener('click',animatePip);
 </script></body></html>
