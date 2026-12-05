@@ -1,0 +1,10 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# Root on Netlify shows the app version. GitHub Pages still serves index.html (v3) at its root.
+[[redirects]]
+  from = "/"
+  to = "/kamillevapp.html"
+  status = 200
+  force = true
