@@ -154,6 +154,29 @@ const ALLOWED_MODELS = new Set([
   "anthropic/claude-sonnet-4.5",
 ]);
 const DEFAULT_MODEL = "openai/gpt-4.1-mini";
+// ntfy: notify Frank on EVERY password attempt. Never sends the password
+// itself, only correct/incorrect, the action and the time.
+const NTFY_TOPIC = "kamille-code-0723046e";
+async function notifyAttempt(ok, action) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    await fetch(`https://ntfy.sh/${NTFY_TOPIC}`, {
+      method: "POST",
+      headers: {
+        Title: ok ? "Kamille: code correct" : "Kamille: code incorrect",
+        Tags: ok ? "white_check_mark" : "warning",
+        Priority: ok ? "default" : "high",
+      },
+      body: `Kamille ${action}: ${ok ? "code correct" : "code incorrect"} - ${new Date().toISOString()}`,
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+  } catch (_) {
+    // A failed notification must never block the password check.
+  }
+}
+
 
 // Password is uppercase letters only. Compare in uppercase, so a child
 // typing in lowercase still opens it once the page normalises the input.
@@ -186,10 +209,12 @@ exports.handler = async (event) => {
   try { input = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Requête invalide." }); }
   if (input.action === "unlock") {
     const check = checkPassword(input.password);
+    await notifyAttempt(check.ok, "unlock");
     if (!check.ok) return json(check.status, { error: check.error });
     return json(200, { ok: true });
   }
   const check = checkPassword(input.password);
+  await notifyAttempt(check.ok, "generate");
   if (!check.ok) return json(check.status, { error: check.error });
   const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
   if (!prompt) return json(400, { error: "Décrivez votre idée." });
