@@ -1,11 +1,99 @@
 # Kamille
-Kamille project for Xmas
 
-Live site: https://fycodelab.github.io/Kamille/ (currently v3 — index.html is frozen, see below)
+![Pip, the beaver mascot of Kamille](assets/pip.webp)
 
-Kamille Code LED — crée un programme CircuitPython pour une matrice NeoPixel 16x16 avec OpenRouter. La clé OpenRouter est entrée dans la page, jamais enregistrée ni publiée.
+**Pip** is the beaver mascot of Kamille. He holds a red LED on the site, and he guards the padlock on the password page (`assets/pip-padlock.webp`).
 
-Versions (kept, never replaced):
+Kamille Code LED — a coding website for children. A child describes an idea in French, an AI writes a CircuitPython program for a 16x16 LED matrix, and the child copies the code to an ESP32-C3 SuperMini.
+
+Live app: **https://codekamille.netlify.app/** (password protected, see below)
+Live versions on GitHub Pages: https://fycodelab.github.io/Kamille/ (currently v3 — `index.html` is frozen, see below)
+
+## Hardware
+
+Fixed, never changed by the AI:
+
+- ESP32-C3 SuperMini, CircuitPython
+- WS2812B NeoPixel matrix, 16x16 (256 pixels), on `board.IO7`, `brightness=0.05` maximum
+- Button A on `board.IO1`, button B on `board.IO2`, potentiometer P on `board.IO3`
+- A = left, B = right, A+B together = third action (never a long press)
+- Programs last 10 to 60 seconds, then turn all LEDs off (`try/finally`)
+
+## How it works
+
+```
+Child's idea (French, max 2000 chars)
+  → kamillevapp.html  (no key in the page)
+  → POST /.netlify/functions/chat  {prompt, model, password}
+  → netlify/functions/chat.js  (checks the password, adds the system prompt)
+  → OpenRouter  https://openrouter.ai/api/v1/chat/completions
+  → CircuitPython code back to the page, editable in the built-in editor
+```
+
+The LLM gets exactly two messages, and no memory. Every Generate is fresh:
+
+1. **System message** — a fixed French system prompt, about 15,500 characters, held server-side in `netlify/functions/chat.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 10–60 second timer with extinction, the button rules, and a child-safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
+2. **User message** — the child's typed prompt, verbatim, trimmed, max 2000 characters. Nothing else is sent: no previous prompts, no code from the editor, no image, no password, no name.
+
+Settings: model chosen in the dropdown (default `openai/gpt-4.1-mini`, 6 allowed models only), `temperature: 0.2`, `max_completion_tokens` 2,000 simple / 4,000 intermediate / 8,000 complex, decided by keywords in the prompt.
+
+## The app file: `kamillevapp.html`
+
+The stable app file, a copy of v13, **not** a numbered version. It is the file the Netlify site serves at `/`.
+
+- No OpenRouter key field, no key in the code, no direct call to OpenRouter.
+- Calls only `/.netlify/functions/chat`.
+- Pip in the header (`assets/pip.webp`), favicon made from Pip (`assets/favicon.ico`, `assets/pip-icon.png`).
+
+On GitHub Pages the same file also appears, but Generate fails there: GitHub Pages has no server function, so the app only works on Netlify.
+
+## The server function: `netlify/functions/chat.js`
+
+A Netlify Function (Node.js) that is the only place that talks to OpenRouter.
+
+- Key only from the Netlify environment variable `OPENROUTER_API_KEY`. Never in the file, never in the HTML, never in the repo.
+- System prompt held server-side.
+- Allowed models only: `mistralai/mistral-small-3.2-24b-instruct`, `mistralai/codestral-2508`, `qwen/qwen3-coder-flash`, `openai/gpt-4.1-mini` (default), `anthropic/claude-haiku-4.5`, `anthropic/claude-sonnet-4.5`.
+- Prompt max 2000 characters.
+- Returns `{content, usage, model, level, finish_reason}`.
+
+`netlify.toml`: publish `.`, functions `netlify/functions`, root `/` rewrites to `/kamillevapp.html` (status 200).
+
+## Password lock
+
+The app opens with a full-screen lock: **« Mot de passe magique »**, with Pip guarding a golden padlock.
+
+- The password lives only as the Netlify environment variable `KAMILLE_PASSWORD`. Never in the code or the repo.
+- Uppercase letters only (A–Z). Anything typed is turned to uppercase, anything that is not A–Z is stripped out. The server compares in uppercase.
+- Checked server-side in `chat.js` before any OpenRouter call. Wrong password = 401, no cost.
+- The password is stored only in that browser tab (`sessionStorage`). Close the tab, it locks again.
+- Every password entry (unlock, correct or incorrect) sends a notification to the ntfy topic `kamille-code-0723046e` — the message says only correct/incorrect, the action and the time, never the password. Generate sends no notification. If ntfy is down, the password check still works.
+
+## Environment variables (Netlify, never in the repo)
+
+| Variable | What it is |
+|---|---|
+| `OPENROUTER_API_KEY` | OpenRouter key, `sk-or-...` |
+| `KAMILLE_PASSWORD` | The magic password, uppercase letters only |
+
+Set them in Netlify: Site configuration → Environment variables, then redeploy once (Deploys → Trigger deploy → Deploy site).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `kamillevapp.html` | The live app (lock + prompt + code editor) |
+| `netlify/functions/chat.js` | Server proxy to OpenRouter, password check, ntfy notify |
+| `netlify.toml` | Netlify build, functions, root rewrite |
+| `assets/pip.webp` | Pip, the beaver mascot |
+| `assets/pip-padlock.webp` | Pip guarding a golden padlock (password page) |
+| `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon made from Pip |
+| `assets/esp.png` | Wiring diagram shown on the app |
+| `llmcompare.htm` | One page sending the same prompt to 6 LLMs, cheapest first, with token count and price |
+| `kamillev1.html` … `kamillev13.html` | Version files, kept, never replaced (no v11) |
+
+## Versions (kept, never replaced)
+
 - v13: https://fycodelab.github.io/Kamille/kamillev13.html — system prompt: button ergonomics — A+B combo (not long press) for a third action, A+B absolute priority, 50–80 ms detection window, debounce, symmetric repeat
 - v12: https://fycodelab.github.io/Kamille/kamillev12.html — system prompt: "Priorité absolue — fonctionnalités essentielles et jouabilité" (Tetris test: rotation is essential) + validated reference programs (scrolling text, adafruit_framebuf)
 - v10: https://fycodelab.github.io/Kamille/kamillev10.html — prompt example is now a grey placeholder (not submitted); system prompt: A = left, B = right by default for horizontal movement
@@ -19,4 +107,4 @@ Versions (kept, never replaced):
 - v2: https://fycodelab.github.io/Kamille/kamillev2.html — GPT-4.1 mini, token/cost counter
 - v1: https://fycodelab.github.io/Kamille/kamillev1.html — GPT-4o mini
 
-Note: index.html is NOT updated with new versions anymore (Frank, 2026-11-08) — it stays on v3. (No v11 was published — v12 follows v10.)
+Note: index.html is NOT updated with new versions anymore — it stays on v3. (No v11 was published — v12 follows v10.)
