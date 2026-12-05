@@ -214,7 +214,8 @@ exports.handler = async (event) => {
     return json(200, { ok: true });
   }
   const check = checkPassword(input.password);
-  await notifyAttempt(check.ok, "generate");
+  // No ntfy here: Frank only wants a notification when the password is
+  // entered (unlock), not on every Generate.
   if (!check.ok) return json(check.status, { error: check.error });
   const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
   if (!prompt) return json(400, { error: "Décrivez votre idée." });
