@@ -24,8 +24,41 @@
 .config-drawer .note{font-size:10px;line-height:1.25;margin-top:7px}
 @media(max-width:620px){.config-drawer{padding:6px 8px}.drawer-head h2{font-size:12px}.config-drawer .settings{grid-template-columns:1fr}.config-drawer .settings label{font-size:10px}.config-drawer .settings select#model{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.config-drawer{transition:none}}
-</style></head><body><main class="shell"><header class="header"><div><div class="brand">✨ Kamille <b>Code LED app</b></div><div class="tag">Crée ton programme CircuitPython avec OpenRouter !</div></div><div class="header-actions"><button class="config-btn" id="configToggle" type="button" aria-controls="configPanel" aria-expanded="false">⚙️ Config</button><div class="pill">🧪 ESP32-C3 · GPIO7 · app</div></div></header><section class="layout"><div class="left"><section class="card prompt-card"><h2>💬 Dis à l'IA ce que tu veux créer</h2><textarea id="prompt" aria-label="Idée de programme" placeholder="Dessine un cœur rouge qui bat trois fois, puis s’éteint."></textarea><button class="generate" id="generate">✨ Générer le code</button></section><section class="card montage-card" id="montageCard"><img src="assets/esp.png" alt="Montage (rappel) : matrice LED 16 x 16, ESP32-C3 SuperMini, bouton A, bouton B, potentiomètre P"><div class="config-overlay" id="configPanel" hidden><section class="config-drawer" aria-label="Configuration OpenRouter" role="dialog" aria-modal="false"><div class="drawer-head"><h2>🔑 Configuration OpenRouter</h2><button class="drawer-close" id="configClose" type="button" aria-label="Refermer la configuration" title="Refermer les réglages">❮</button></div><div class="drawer-scroll"><div class="settings"><p class="note">🔒 Clé OpenRouter cachée sur Netlify. Aucune clé à saisir.</p><label>Modèle<select id="model" aria-label="Choisir le modèle IA"><option value="mistralai/mistral-small-3.2-24b-instruct">💵 Mistral Small 3.2 · ≈0,033¢</option><option value="mistralai/codestral-2508">💵💵 Codestral 2508 · ≈0,146¢</option><option value="qwen/qwen3-coder-flash">💵💵💵 Qwen3 Coder Flash · ≈0,148¢</option><option value="openai/gpt-4.1-mini" selected>💵💵💵💵 GPT-4.1 mini ⭐ · ≈0,248¢</option><option value="anthropic/claude-haiku-4.5">💵💵💵💵💵 Claude Haiku 4.5 · ≈0,760¢</option><option value="anthropic/claude-sonnet-4.5">💵💵💵💵💵💵 Claude Sonnet 4.5 · ≈2,280¢</option></select></label><label>GPIO LED<input id="gpio" type="number" value="7" min="7" max="7" readonly></label><label>Orientation<input value="Zigzag + miroir horizontal" readonly></label><label>Luminosité<input value="0,05 (fixée)" readonly></label></div><p class="note">Le code généré doit être vérifié avant exécution.</p></div></section></div></section></div><section class="card code-card"><div class="code-head"><h2>🐍 Ton code Python <span class="chip">modifiable</span></h2><div class="tools"><button id="copy" title="Copier">📋 Copier</button><button id="download" title="Télécharger">⬇️ .py</button></div></div><div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="code" spellcheck="false" aria-label="Éditeur de code Python"></textarea></div></section></section><footer class="footer"><div class="status" id="status" role="status">💡 Décrivez votre idée, puis générez un programme pour ESP32-C3.</div><div class="usage" id="usage" aria-live="polite">💰 Tokens : 0 (↑ 0 · ↓ 0) · Coût : 0,0000¢</div><button class="send" disabled title="Mode test : aucune connexion ESP32">➜ Envoyer sur l'ESP32 · bientôt</button></footer></main><script>
+
+/* Lock screen: full-screen, kid-friendly, password in UPPERCASE letters only. */
+.lock{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 0 100%,#a98bff 0,transparent 35%),linear-gradient(130deg,#316de7,#6864e8 65%,#ad73eb);padding:16px}
+.lock[hidden]{display:none!important}
+.lock-card{background:#fff6d5;border:3px solid #ffe6a1;border-radius:26px;box-shadow:0 6px 0 #3848c49c;padding:24px 22px;max-width:420px;width:100%;text-align:center;color:#18275e}
+.lock-card .lock-emoji{font-size:56px;line-height:1}
+.lock-card h2{margin:10px 0 6px;font-size:28px}
+.lock-card p{margin:0 0 14px;font-size:15px;font-weight:600;color:#33426c}
+.lock-card input{display:block;width:100%;border:2px solid #a4a3ff;border-radius:17px;background:white;color:#14245a;padding:14px;font-size:22px;font-weight:700;letter-spacing:3px;text-align:center;text-transform:uppercase;outline:none}
+.lock-card input:focus{border-color:#7e45e8}
+.lock-card button{margin-top:12px;border:0;border-radius:20px;padding:12px 22px;background:linear-gradient(#bf55ff,#6b1de1);color:white;font-size:20px;font-weight:700;box-shadow:0 5px 0 #4820a6;width:100%}
+.lock-error{color:#a81934;margin:10px 0 0}
+</style></head><body><main class="shell"><header class="header"><div><div class="brand">✨ Kamille <b>Code LED app</b></div><div class="tag">Crée ton programme CircuitPython avec OpenRouter !</div></div><div class="header-actions"><button class="config-btn" id="configToggle" type="button" aria-controls="configPanel" aria-expanded="false">⚙️ Config</button><div class="pill">🧪 ESP32-C3 · GPIO7 · app</div></div></header><section class="layout"><div class="left"><section class="card prompt-card"><h2>💬 Dis à l'IA ce que tu veux créer</h2><textarea id="prompt" aria-label="Idée de programme" placeholder="Dessine un cœur rouge qui bat trois fois, puis s’éteint."></textarea><button class="generate" id="generate">✨ Générer le code</button></section><section class="card montage-card" id="montageCard"><img src="assets/esp.png" alt="Montage (rappel) : matrice LED 16 x 16, ESP32-C3 SuperMini, bouton A, bouton B, potentiomètre P"><div class="config-overlay" id="configPanel" hidden><section class="config-drawer" aria-label="Configuration OpenRouter" role="dialog" aria-modal="false"><div class="drawer-head"><h2>🔑 Configuration OpenRouter</h2><button class="drawer-close" id="configClose" type="button" aria-label="Refermer la configuration" title="Refermer les réglages">❮</button></div><div class="drawer-scroll"><div class="settings"><p class="note">🔒 Clé OpenRouter cachée sur Netlify. Aucune clé à saisir.</p><label>Modèle<select id="model" aria-label="Choisir le modèle IA"><option value="mistralai/mistral-small-3.2-24b-instruct">💵 Mistral Small 3.2 · ≈0,033¢</option><option value="mistralai/codestral-2508">💵💵 Codestral 2508 · ≈0,146¢</option><option value="qwen/qwen3-coder-flash">💵💵💵 Qwen3 Coder Flash · ≈0,148¢</option><option value="openai/gpt-4.1-mini" selected>💵💵💵💵 GPT-4.1 mini ⭐ · ≈0,248¢</option><option value="anthropic/claude-haiku-4.5">💵💵💵💵💵 Claude Haiku 4.5 · ≈0,760¢</option><option value="anthropic/claude-sonnet-4.5">💵💵💵💵💵💵 Claude Sonnet 4.5 · ≈2,280¢</option></select></label><label>GPIO LED<input id="gpio" type="number" value="7" min="7" max="7" readonly></label><label>Orientation<input value="Zigzag + miroir horizontal" readonly></label><label>Luminosité<input value="0,05 (fixée)" readonly></label></div><p class="note">Le code généré doit être vérifié avant exécution.</p></div></section></div></section></div><section class="card code-card"><div class="code-head"><h2>🐍 Ton code Python <span class="chip">modifiable</span></h2><div class="tools"><button id="copy" title="Copier">📋 Copier</button><button id="download" title="Télécharger">⬇️ .py</button></div></div><div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="code" spellcheck="false" aria-label="Éditeur de code Python"></textarea></div></section></section><footer class="footer"><div class="status" id="status" role="status">💡 Décrivez votre idée, puis générez un programme pour ESP32-C3.</div><div class="usage" id="usage" aria-live="polite">💰 Tokens : 0 (↑ 0 · ↓ 0) · Coût : 0,0000¢</div><button class="send" disabled title="Mode test : aucune connexion ESP32">➜ Envoyer sur l'ESP32 · bientôt</button></footer><div class="lock" id="lockScreen"><div class="lock-card"><div class="lock-emoji">🔒</div><h2>Mot de passe magique</h2><p>Écris le mot de passe en MAJUSCULES pour ouvrir Kamille.</p><input id="lockPassword" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MOT DE PASSE" maxlength="30" aria-label="Mot de passe"><button id="lockOpen" type="button">✨ Ouvrir</button><p class="lock-error" id="lockError" hidden></p></div></div></main><script>
 const $=id=>document.getElementById(id);let generating=false;
+// Lock screen: password is UPPERCASE letters only, stored in this tab only.
+function normalisePassword(v){return String(v||'').toUpperCase().replace(/[^A-Z]/g,'');}
+function lockPassword(){return sessionStorage.getItem('kamille_pw')||'';}
+function showLock(msg){const el=$('lockScreen');el.hidden=false;const err=$('lockError');if(msg){err.hidden=false;err.textContent=msg;}else{err.hidden=true;}}
+function hideLock(){$('lockScreen').hidden=true;}
+async function tryUnlock(pw){
+  pw=normalisePassword(pw);
+  if(!pw){showLock('Écris le mot de passe en MAJUSCULES.');return false;}
+  try{
+    const res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'unlock',password:pw})});
+    const data=await res.json();
+    if(!res.ok)throw Error(data.error||'Mot de passe incorrect.');
+    sessionStorage.setItem('kamille_pw',pw);hideLock();return true;
+  }catch(e){showLock('🔒 '+e.message);return false;}
+}
+$('lockPassword').addEventListener('input',e=>{e.target.value=normalisePassword(e.target.value);});
+$('lockOpen').addEventListener('click',async()=>{const btn=$('lockOpen');btn.disabled=true;await tryUnlock($('lockPassword').value);btn.disabled=false;$('lockPassword').focus();});
+$('lockPassword').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('lockOpen').click();}});
+// If this tab was already unlocked, check the saved password, otherwise stay locked.
+if(lockPassword()){tryUnlock(lockPassword());}else{showLock('');$('lockPassword').focus();}
+
 // Example is a grey hint, not a submitted prompt. Hide it as soon as the field is focused.
 $('prompt').addEventListener('focus',()=>{$('prompt').placeholder='';},{once:true});
 let drawerClosing=false;
@@ -120,11 +153,13 @@ $('generate').addEventListener('click',async()=>{
   generating=true;$('generate').disabled=true;status('✨ L’IA prépare le programme pour ESP32-C3…');
   const budget=complexityBudget(prompt);
   try{
+    if(!lockPassword()){showLock('Écris le mot de passe en MAJUSCULES pour ouvrir Kamille.');generating=false;$('generate').disabled=false;return;}
     const res=await fetch('/.netlify/functions/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({prompt,model})
+      body:JSON.stringify({prompt,model,password:lockPassword()})
     });
     const data=await res.json();
+    if(res.status===401){sessionStorage.removeItem('kamille_pw');showLock('🔒 Mot de passe incorrect.');}
     if(!res.ok)throw Error(data.error||'Erreur HTTP '+res.status);
     const content=data.content;
     if(!content)throw Error('Réponse vide du modèle');

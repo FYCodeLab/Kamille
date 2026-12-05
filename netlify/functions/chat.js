@@ -155,6 +155,17 @@ const ALLOWED_MODELS = new Set([
 ]);
 const DEFAULT_MODEL = "openai/gpt-4.1-mini";
 
+// Password is uppercase letters only. Compare in uppercase, so a child
+// typing in lowercase still opens it once the page normalises the input.
+function checkPassword(inputPassword) {
+  const expected = process.env.KAMILLE_PASSWORD;
+  if (!expected) return { ok: false, status: 500, error: "Mot de passe non configur\u00e9 sur Netlify (KAMILLE_PASSWORD)." };
+  const pw = String(inputPassword || "").trim().toUpperCase();
+  if (!/^[A-Z]+$/.test(pw)) return { ok: false, status: 401, error: "Mot de passe incorrect." };
+  if (pw !== String(expected).trim().toUpperCase()) return { ok: false, status: 401, error: "Mot de passe incorrect." };
+  return { ok: true };
+}
+
 function complexityBudget(prompt) {
   const p = prompt.toLocaleLowerCase('fr');
   const complex = /tetris|puzzle|plateforme|labyrinthe|jeu|game|jouable|partie|score|niveaux?|rotation|pivote|tourne.*pi[eè]ce|collision|gravité|obstacle|ennemi|serpent|snake|pong|pac.?man|casse.?briques|simulation|complexe|sophistiqu|plusieurs (?:étapes|modes|écrans|animations)|menu|interactif|interactions|boutons?.*(?:potentiomètre|capteur)|potentiomètre.*bouton|physique|algorithme|générat(?:eur|if)|programmable|multi[- ]/i;
@@ -173,6 +184,13 @@ exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "Méthode non autorisée." });
   let input;
   try { input = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Requête invalide." }); }
+  if (input.action === "unlock") {
+    const check = checkPassword(input.password);
+    if (!check.ok) return json(check.status, { error: check.error });
+    return json(200, { ok: true });
+  }
+  const check = checkPassword(input.password);
+  if (!check.ok) return json(check.status, { error: check.error });
   const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
   if (!prompt) return json(400, { error: "Décrivez votre idée." });
   if (prompt.length > 2000) return json(400, { error: "Demande trop longue (2000 caractères maximum)." });
