@@ -118,7 +118,7 @@ function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g
 function highlight(src){let out='',i=0;const kw=/^(?:False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b/;while(i<src.length){let rem=src.slice(i),m;if(rem[0]==='#'){m=rem.match(/^[^\n]*/)[0];out+='<span class="comment">'+esc(m)+'</span>';i+=m.length;continue}if(rem[0]==='"'||rem[0]==="'"){let quote=rem[0],triple=rem.startsWith(quote.repeat(3)),j=triple?3:1;while(j<rem.length){if(rem[j]==='\\'){j+=2;continue}if(triple&&rem.slice(j,j+3)===quote.repeat(3)){j+=3;break}if(!triple&&rem[j]===quote){j++;break}if(!triple&&rem[j]==='\n')break;j++}out+='<span class="str">'+esc(rem.slice(0,j))+'</span>';i+=j;continue}if((m=rem.match(kw))){out+='<span class="kw">'+m[0]+'</span>';i+=m[0].length;continue}if((m=rem.match(/^\b\d+(?:\.\d+)?\b/))){out+='<span class="num">'+m[0]+'</span>';i+=m[0].length;continue}if((m=rem.match(/^[a-zA-Z_]\w*(?=\s*\()/))){out+='<span class="fn">'+m[0]+'</span>';i+=m[0].length;continue}out+=esc(src[i]);i++}return out+'\n'}
 function update(){ $('highlight').innerHTML=highlight($('code').value);let n=$('code').value.split('\n').length;$('lineNumbers').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}update();$('code').addEventListener('input',update);$('code').addEventListener('scroll',()=>{$('highlight').scrollTop=$('code').scrollTop;$('highlight').scrollLeft=$('code').scrollLeft;$('lineNumbers').scrollTop=$('code').scrollTop});$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();let t=e.target,a=t.selectionStart,b=t.selectionEnd;t.setRangeText('    ',a,b,'end');update()}});
 function status(s,type=''){let el=$('status');el.className='status '+type;el.textContent=s}
-function clean(s){s=s.trim();let m=s.match(/^```(?:python)?\s*\n([\s\S]*?)\n```\s*$/i);return m?m[1].trim():s}
+function clean(s){s=s.trim();let m=s.match(/(?:^|\n)\s*(```|''')python\s*\n([\s\S]*?)(?:\n\s*\1\s*$|$)/i);if(m)return m[2].trim();m=s.match(/^```(?:python)?\s*\n([\s\S]*?)\n```\s*$/i);return m?m[1].trim():s}
 // System prompt is held server-side in netlify/functions/chat.js, not in this page.
 // Fast local estimate: maximum output budget, not a required code length.
 function complexityBudget(prompt){
@@ -155,10 +155,11 @@ $('generate').addEventListener('click',async()=>{
       status('🛑 Bien essayé, mais aujourd’hui c’est non !','error');return;
     }
     const generated=clean(content);
-    const lineCount=generated.split('\n').length;
-    const byteCount=new TextEncoder().encode(generated).length;
+    const withHeader='# prompt : '+prompt.replace(/\s+/g,' ')+'\n# Model : '+model+'\n'+generated;
+    const lineCount=withHeader.split('\n').length;
+    const byteCount=new TextEncoder().encode(withHeader).length;
     if(lineCount>700||byteCount>35*1024)throw Error('Code trop long ('+lineCount+' lignes, '+byteCount+' octets). Réduisez les détails secondaires, sans supprimer les fonctions essentielles.');
-    $('code').value=generated;update();
+    $('code').value=withHeader;update();
     const warnings=[];
     if(!/GPIO3/.test(content))warnings.push('GPIO3 absent');
     if(!/finally\s*:/.test(content))warnings.push('bloc finally absent');
