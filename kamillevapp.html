@@ -116,7 +116,7 @@ function updateUsage(usage,model){
 
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function highlight(src){let out='',i=0;const kw=/^(?:False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b/;while(i<src.length){let rem=src.slice(i),m;if(rem[0]==='#'){m=rem.match(/^[^\n]*/)[0];out+='<span class="comment">'+esc(m)+'</span>';i+=m.length;continue}if(rem[0]==='"'||rem[0]==="'"){let quote=rem[0],triple=rem.startsWith(quote.repeat(3)),j=triple?3:1;while(j<rem.length){if(rem[j]==='\\'){j+=2;continue}if(triple&&rem.slice(j,j+3)===quote.repeat(3)){j+=3;break}if(!triple&&rem[j]===quote){j++;break}if(!triple&&rem[j]==='\n')break;j++}out+='<span class="str">'+esc(rem.slice(0,j))+'</span>';i+=j;continue}if((m=rem.match(kw))){out+='<span class="kw">'+m[0]+'</span>';i+=m[0].length;continue}if((m=rem.match(/^\b\d+(?:\.\d+)?\b/))){out+='<span class="num">'+m[0]+'</span>';i+=m[0].length;continue}if((m=rem.match(/^[a-zA-Z_]\w*(?=\s*\()/))){out+='<span class="fn">'+m[0]+'</span>';i+=m[0].length;continue}out+=esc(src[i]);i++}return out+'\n'}
-function update(){ $('highlight').innerHTML=highlight($('code').value);let n=$('code').value.split('\n').length;$('lineNumbers').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}update();$('code').addEventListener('input',update);$('code').addEventListener('scroll',()=>{$('highlight').scrollTop=$('code').scrollTop;$('highlight').scrollLeft=$('code').scrollLeft;$('lineNumbers').scrollTop=$('code').scrollTop});$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();let t=e.target,a=t.selectionStart,b=t.selectionEnd;t.setRangeText('    ',a,b,'end');update()}});
+function update(){ $('highlight').innerHTML=highlight($('code').value);let n=$('code').value.split('\n').length;$('lineNumbers').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}update();$('code').addEventListener('input',()=>{codeSent=false;updateSendBtn();update();});$('code').addEventListener('scroll',()=>{$('highlight').scrollTop=$('code').scrollTop;$('highlight').scrollLeft=$('code').scrollLeft;$('lineNumbers').scrollTop=$('code').scrollTop});$('code').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();let t=e.target,a=t.selectionStart,b=t.selectionEnd;t.setRangeText('    ',a,b,'end');update()}});
 function status(s,type=''){let el=$('status');el.className='status '+type;el.textContent=s}
 function clean(s){s=s.trim();let m=s.match(/(?:^|\n)\s*(```|''')python\s*\n([\s\S]*?)(?:\n\s*\1\s*$|$)/i);if(m)return m[2].trim();m=s.match(/^```(?:python)?\s*\n([\s\S]*?)\n```\s*$/i);return m?m[1].trim():s}
 // System prompt is held server-side in netlify/functions/chat.js, not in this page.
@@ -140,7 +140,7 @@ $('generate').addEventListener('click',async()=>{
   const budget=complexityBudget(prompt);
   try{
     if(!lockPassword()){showLock('Écris le mot de passe en MAJUSCULES pour ouvrir Kamille.');generating=false;$('generate').disabled=false;return;}
-    $('code').value='';update();
+    $('code').value='';codeSent=false;updateSendBtn();update();
     const res=await fetch('/.netlify/functions/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({prompt,model,password:lockPassword()})
@@ -160,7 +160,7 @@ $('generate').addEventListener('click',async()=>{
     const lineCount=withHeader.split('\n').length;
     const byteCount=new TextEncoder().encode(withHeader).length;
     if(lineCount>700||byteCount>35*1024)throw Error('Code trop long ('+lineCount+' lignes, '+byteCount+' octets). Réduisez les détails secondaires, sans supprimer les fonctions essentielles.');
-    $('code').value=withHeader;update();
+    $('code').value=withHeader;codeSent=false;updateSendBtn();update();
     const warnings=[];
     if(!/GPIO3/.test(content))warnings.push('GPIO3 absent');
     if(!/finally\s*:/.test(content))warnings.push('bloc finally absent');
@@ -186,7 +186,7 @@ document.querySelector('.send-group').addEventListener('click',animatePip);
 // Top-right pill is the indicator: grey = not connected, red = connected.
 const espStatusBtn=$('espStatus');
 const sendBtn=document.querySelector('.send');
-let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0;
+let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0,codeSent=false;
 const espEnc=new TextEncoder();
 const espSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setEspConnected(on){
@@ -194,7 +194,8 @@ function setEspConnected(on){
   espStatusBtn.textContent=on?'🔴 ESP32-C3 · GPIO3 · connecté':'⚪ ESP32-C3 · GPIO3 · non connecté';
   espStatusBtn.title=on?'ESP32 connecté — cliquer pour déconnecter':'ESP32 non connecté — cliquer pour connecter par USB';
 }
-function espUi(){espStatusBtn.disabled=espBusy;sendBtn.disabled=espBusy;sendBtn.classList.toggle('disconnected',!espPort);}
+function updateSendBtn(){const sent=codeSent&&!!espPort;sendBtn.textContent=sent?"Envoyé! ▶":"➜ Envoyer sur l'ESP32";sendBtn.title=sent?"Rejouer le programme sur l'ESP32":"Envoyer le code sur l'ESP32 par USB";}
+function espUi(){espStatusBtn.disabled=espBusy;sendBtn.disabled=espBusy;sendBtn.classList.toggle('disconnected',!espPort);updateSendBtn();}
 function showConnectHelp(){if(!("serial" in navigator)){$('serialWarning').hidden=false;$('connectHelpGo').disabled=true;}else{$('serialWarning').hidden=true;$('connectHelpGo').disabled=false;}$('connectHelp').hidden=false;}
 function hideConnectHelp(){$('connectHelp').hidden=true;}
 $('connectHelpClose').addEventListener('click',hideConnectHelp);
@@ -296,6 +297,31 @@ async function espCollect(ms){
   const out=espBuf;espBuf='';
   return out;
 }
+// Replay the program already on the board (code.py) without resending it:
+// interrupt the running program, then soft-reboot so code.py runs again.
+async function replayCode(){
+  if(espBusy)return;
+  espBusy=true;espUi();
+  let step='Redémarrage';
+  try{
+    if(!espPort){showConnectHelp();return;}
+    status('Redémarrage du programme…','');
+    await espEnterRepl();
+    await espSleep(200);
+    await espWrite('\x04');
+    const runOut=await espCollect(4000);
+    const tb=runOut.indexOf('Traceback');
+    if(tb>=0){
+      const lines=runOut.slice(tb).split(/\r?\n/).filter(Boolean).slice(-4);
+      status('❌ Erreur Python : '+lines.join(' '),'error');
+    }else{
+      status('Programme relancé !','success');
+    }
+  }catch(e){
+    status('❌ '+step+' — '+(e.message||e),'error');
+    if(espPort){try{await espWrite('\x03');}catch(err){}}
+  }finally{espBusy=false;espUi();}
+}
 async function sendCodeToEsp(code){
   if(espBusy)return;
   espBusy=true;espUi();
@@ -350,6 +376,7 @@ async function sendCodeToEsp(code){
     }else{
       status('Programme lancé !','success');
     }
+    codeSent=true;updateSendBtn();
   }catch(e){
     status('❌ '+step+' — '+(e.message||e),'error');
     if(espPort){try{await espWrite('\x03');}catch(err){}}
@@ -359,6 +386,7 @@ sendBtn.addEventListener('click',async()=>{
   if(!espPort){showConnectHelp();return;}
   const code=$('code').value;
   if(!code.trim()){status('⚠️ Il n’y a pas de code à envoyer — générez-en un d’abord.','error');return;}
+  if(codeSent){await replayCode();return;}
   await sendCodeToEsp(code);
 });
 espUi();
