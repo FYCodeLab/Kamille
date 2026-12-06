@@ -390,7 +390,6 @@ async function loadCodeFromBoard(){
       if(content.trim()){
         $('code').value=content;update();
         codeSent=true;updateSendBtn();
-        programRunning=true;updateEditorLock();
         status('Code de l’ESP32 chargé dans l’éditeur.','success');
       }else{
         $('code').value='';update();
