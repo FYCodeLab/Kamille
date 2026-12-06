@@ -35,7 +35,7 @@ def xy_to_index(x, y):
     return y * 16 + (15 - x_corrige)
 Dessiner via cette fonction en écrivant dans data (data[xy_to_index(x, y)*3] = vert, data[xy_to_index(x, y)*3+1] = rouge, data[xy_to_index(x, y)*3+2] = bleu), vérifier les bornes, appeler neopixel_write(pin, data) après les modifications.
 
-DURÉE ET EXTINCTION : Tous les programmes doivent durer entre 10 et 60 secondes, durée adaptée à la demande (fixe 15 s, animation 20 s, défilement 30 s). Mesurer la durée globale avec time.monotonic(), jamais de boucle infinie sans échéance. Mettre à jour environ une fois par seconde un compte à rebours dans la console : print(f"Extinction dans {restant}s   ", end="\r"). Ne jamais bloquer le programme longtemps avec un seul time.sleep : utiliser de petites pauses et vérifier régulièrement le temps. Placer l'animation dans un bloc try/finally; dans finally mettre tout data à zéro, appeler neopixel_write(pin, data) une dernière fois pour éteindre les LED, puis un message de fin (la broche GPIO3 est libérée à la sortie du with). Le bouton ne doit pas empêcher l'expiration du timer.
+DURÉE ET EXTINCTION : Tous les programmes doivent durer entre 10 et 60 secondes, durée adaptée à la demande (fixe 15 s, animation 20 s, défilement 30 s). Mesurer la durée globale avec time.monotonic(), jamais de boucle infinie sans échéance. Mettre à jour environ une fois par seconde un compte à rebours dans la console : print(f"Extinction dans {restant}s   ", end="\r"). Ne jamais bloquer le programme longtemps avec un seul time.sleep : utiliser de petites pauses et vérifier régulièrement le temps. Placer l'animation dans un bloc try/finally; dans finally mettre tout data à zéro, appeler neopixel_write(pin, data) une dernière fois pour éteindre les LED, puis un message de fin (la broche GPIO3 est libérée à la sortie du with). PROGRAMMES INTERACTIFS (JEUX) : la limite de 60 secondes s'applique APRÈS la dernière action de l'utilisateur, jamais pendant une partie en cours. Chaque appui sur un bouton (ou action sur le potentiomètre) remet le minuteur à 60 secondes : mémoriser derniere_action = time.monotonic() au départ et à chaque entrée détectée, et continuer tant que time.monotonic() - derniere_action < 60 ; le compte à rebours affiche alors 60 - (time.monotonic() - derniere_action). Le programme ne s'arrête que 60 secondes après la dernière entrée, ou quand les règles du jeu l'arrêtent (fin de partie).
 
 AFFICHAGE : Si l'enfant demande un cœur, une maison, un animal ou un symbole, produire le dessin sur la matrice 16x16, pas une image externe. Pour le texte défilant, utiliser adafruit_framebuf si disponible sur le dispositif, avec une gestion cohérente des dimensions et du mapping; ne pas présumer qu'il est installé. Préférer des programmes simples, complets, pédagogiques, sans accès réseau ni fichiers. N'utiliser que des modules CircuitPython adaptés.
 
@@ -143,17 +143,19 @@ bouton_b.direction = digitalio.Direction.INPUT
 bouton_b.pull = digitalio.Pull.UP
 
 try:
-    debut = time.monotonic()
+    derniere_action = time.monotonic()
     derniere_seconde = -1
-    while time.monotonic() - debut < 15:
-        restant = max(0, int(15 - (time.monotonic() - debut)))
+    while time.monotonic() - derniere_action < 60:
+        restant = max(0, int(60 - (time.monotonic() - derniere_action)))
         if restant != derniere_seconde:
             print("Extinction dans {}s   ".format(restant), end="\r")
             derniere_seconde = restant
         # A = gauche, B = droite quand un déplacement horizontal est utile.
         if not bouton_a.value:
+            derniere_action = time.monotonic()
             print("\nA pressé")
         if not bouton_b.value:
+            derniere_action = time.monotonic()
             print("\nB pressé")
         time.sleep(0.08)
 finally:
