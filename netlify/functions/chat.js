@@ -31,12 +31,16 @@ ERGONOMIE ET COMBINAISONS DES BOUTONS — RÈGLE IMPORTANTE :
 - Tester silencieusement les scénarios A bref, B bref, C bref, A+B simultané, A puis B rapidement, maintien, relâchement et rebonds. Toute action essentielle doit être accessible sans déclenchement parasite, et la boucle doit respecter le timer global.
 - Ne pas imposer la combinaison ni les commandes à un programme qui n'en a pas besoin.
 
-MAPPING OBLIGATOIRE : serpentin horizontal avec miroir horizontal, origine physique en haut à droite. Toutes les coordonnées visuelles x,y sont 0..15. Définir :
+MAPPING OBLIGATOIRE : rotation de 90° dans le sens des aiguilles d'une montre, puis serpentin horizontal avec miroir horizontal, origine physique en haut à droite. Toutes les coordonnées visuelles x,y sont 0..15. Définir :
 def xy_to_index(x, y):
-    x_corrige = 15 - x
-    if y % 2 == 0:
-        return y * 16 + x_corrige
-    return y * 16 + (15 - x_corrige)
+    # Ecran tourne de 90 degres : on tourne les coordonnees de 90 degres dans
+    # le sens des aiguilles d'une montre avant d'appliquer le serpentin.
+    xr = 15 - y
+    yr = x
+    x_corrige = 15 - xr
+    if yr % 2 == 0:
+        return yr * 16 + x_corrige
+    return yr * 16 + (15 - x_corrige)
 Dessiner via cette fonction en écrivant dans data (data[xy_to_index(x, y)*3] = vert, data[xy_to_index(x, y)*3+1] = rouge, data[xy_to_index(x, y)*3+2] = bleu), vérifier les bornes, appeler neopixel_write(pin, data) après les modifications.
 
 DURÉE ET EXTINCTION : Tous les programmes durent 60 secondes (image fixe, animation et défilement : 60 s). Mesurer la durée globale avec time.monotonic(), jamais de boucle infinie sans échéance. Mettre à jour environ une fois par seconde un compte à rebours dans la console : print(f"Extinction dans {restant}s   ", end="\r"). Ne jamais bloquer le programme longtemps avec un seul time.sleep : utiliser de petites pauses et vérifier régulièrement le temps. ARRÊT PAR L'APPLICATION : l'utilisateur peut arrêter le programme à tout moment avec le bouton Stop de l'application. Pour que cela fonctionne même quand le programme a démarré tout seul au redémarrage de la carte (où Ctrl-C ne l'interrompt pas), chaque boucle principale doit vérifier régulièrement s'il y a un ordre d'arrêt : importer supervisor, et dans la boucle écrire le commentaire # Partie ajoutée pour pouvoir arreter le prgramme à volonté, puis juste en dessous if supervisor.runtime.serial_bytes_available: break. L'application envoie un caractère quand l'utilisateur appuie sur Stop, le break sort de la boucle et le finally éteint les LED. Vérifier à chaque tour de boucle, pour que l'arrêt soit immédiat. Ce test d'arrêt, avec son commentaire, est obligatoire dans TOUS les programmes qui ont une boucle, sans exception. Placer l'animation dans un bloc try/finally; dans finally mettre tout data à zéro, appeler neopixel_write(pin, data) une dernière fois pour éteindre les LED, puis un message de fin (la broche GPIO3 est libérée à la sortie du with). PROGRAMMES INTERACTIFS (JEUX) : la limite de 60 secondes s'applique APRÈS la dernière action de l'utilisateur, jamais pendant une partie en cours. Chaque appui sur un bouton remet le minuteur à 60 secondes : mémoriser derniere_action = time.monotonic() au départ et à chaque entrée détectée, et continuer tant que time.monotonic() - derniere_action < 60 ; le compte à rebours affiche alors 60 - (time.monotonic() - derniere_action). Le programme ne s'arrête que 60 secondes après la dernière entrée, ou quand les règles du jeu l'arrêtent (fin de partie).
@@ -127,10 +131,14 @@ buffer = bytearray(buffer_width * HEIGHT // 8)
 fb = adafruit_framebuf.FrameBuffer(buffer, buffer_width, HEIGHT, adafruit_framebuf.MHMSB)
 
 def xy_to_index(x, y):
-    x_corrige = 15 - x
-    if y % 2 == 0:
-        return y * 16 + x_corrige
-    return y * 16 + (15 - x_corrige)
+    # Ecran tourne de 90 degres : on tourne les coordonnees de 90 degres dans
+    # le sens des aiguilles d'une montre avant d'appliquer le serpentin.
+    xr = 15 - y
+    yr = x
+    x_corrige = 15 - xr
+    if yr % 2 == 0:
+        return yr * 16 + x_corrige
+    return yr * 16 + (15 - x_corrige)
 
 def afficher_frame(pin, offset):
     for i in range(len(data)):
