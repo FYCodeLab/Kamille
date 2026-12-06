@@ -468,7 +468,14 @@ async function sendCodeToEsp(code){
     if(!espPort){showConnectHelp();return;}
     step='Préparation de l’ESP32';
     status('Vérification de l’écriture sur la carte…','');
-    await espEnterRepl();
+        // If a program is running, ask it to stop first (same as Stop):
+    // generated programs check supervisor.runtime.serial_bytes_available
+    // and exit on any character. This works even when the program
+    // auto-started on reload, where Ctrl-C does not interrupt it. The
+    // carriage return is harmless at the REPL (just a new prompt).
+    try{await espWrite('\r');}catch(e){}
+    await espSleep(1200);
+await espEnterRepl();
     await espExec("import os\nwith open('/kamille_test.tmp', 'wb') as f:\n    f.write(b'')\n");
     const bytes=espEnc.encode(code+'\n');
     step='Transfert du programme';
