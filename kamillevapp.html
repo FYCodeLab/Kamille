@@ -301,42 +301,51 @@ async function espCollect(ms){
 async function sendCodeToEsp(code){
   if(espBusy)return;
   espBusy=true;espUi();
+  let step='Connexion';
+  let hasCode=false;
   try{
     if(!espPort){
+      step='Connexion à l’ESP32';
       status('Connexion à l’ESP32…','');
       const ok=await connectEsp();
       if(!ok)return;
     }
+    step='Préparation de l’ESP32';
     status('Préparation de l’ESP32…','');
     await espEnterRepl();
     await espExec("import os\nwith open('/kamille_test.tmp', 'wb') as f:\n    f.write(b'')\n");
     const bytes=espEnc.encode(code+'\n');
+    step='Transfert du programme';
     for(let i=0;i<bytes.length;i+=96){
       const hex=Array.from(bytes.slice(i,i+96),b=>'\\x'+b.toString(16).padStart(2,'0')).join('');
       await espExec("with open('/kamille_test.tmp','ab') as f:\n    f.write(b'"+hex+"')");
       status('Transfert du programme : '+Math.min(100,Math.round(((i+96)/bytes.length)*100))+' %','');
     }
+    step='Vérification du programme';
     status('Vérification du programme…','');
     await espExec("assert os.stat('/kamille_test.tmp')[6] == "+bytes.length);
+    step='Sauvegarde de l’ancien code.py';
     status('Sauvegarde et remplacement de code.py…','');
-    const out=await espExec(`names = os.listdir('/')
-backup = None
-if 'code.py' in names:
-    backup = '/kamille_backup.py'
-    try:
-        os.remove(backup)
-    except Exception:
-        pass
-    os.rename('/code.py', backup)
-try:
-    os.rename('/kamille_test.tmp', '/code.py')
-except Exception:
-    if backup is not None:
-        os.rename(backup, '/code.py')
-    raise
-print('SAVED', backup)
-`);
-    if(!out.split(/\r?\n/).some(l=>l.trim().startsWith('SAVED')))throw Error('Enregistrement non confirmé');
+    // One short command per step: the single ~700-char backup exec was the prime
+    // suspect for the unconfirmed command, so the board is asked first, then JS acts.
+    const hasOut=await espExec("print('HAS_CODE', 'code.py' in os.listdir('/'))");
+    hasCode=hasOut.split(/\r?\n/).some(l=>l.trim()==='HAS_CODE True');
+    if(hasCode){
+      await espExec("try:\n    os.remove('/kamille_backup.py')\nexcept Exception:\n    pass");
+      await espExec("os.rename('/code.py', '/kamille_backup.py')");
+    }
+    step='Remplacement de code.py';
+    try{
+      await espExec("os.rename('/kamille_test.tmp', '/code.py')");
+    }catch(renameErr){
+      if(hasCode){
+        try{await espExec("os.rename('/kamille_backup.py', '/code.py')");}catch(rollbackErr){}
+      }
+      throw renameErr;
+    }
+    const savedOut=await espExec("print('SAVED')");
+    if(!savedOut.split(/\r?\n/).some(l=>l.trim()==='SAVED'))throw Error('Enregistrement non confirmé');
+    step='Redémarrage';
     status('Programme enregistré, redémarrage…','');
     await espSleep(200);
     await espWrite('\x04');
@@ -349,7 +358,7 @@ print('SAVED', backup)
       status('Programme lancé !','success');
     }
   }catch(e){
-    status('❌ '+(e.message||e),'error');
+    status('❌ '+step+' — '+(e.message||e),'error');
     if(espPort){try{await espWrite('\x03');}catch(err){}}
   }finally{espBusy=false;espUi();}
 }
