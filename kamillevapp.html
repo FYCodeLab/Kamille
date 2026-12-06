@@ -125,8 +125,8 @@ function complexityBudget(prompt){
   const p=prompt.toLocaleLowerCase('fr');
   // Évaluer les mécanismes attendus, pas seulement la longueur de la demande.
   // Un nom de jeu ou une interaction complexe mérite un budget élevé même en deux mots.
-  const complex=/tetris|puzzle|plateforme|labyrinthe|jeu|game|jouable|partie|score|niveaux?|rotation|pivote|tourne.*pi[eè]ce|collision|gravité|obstacle|ennemi|serpent|snake|pong|pac.?man|casse.?briques|simulation|complexe|sophistiqu|plusieurs (?:étapes|modes|écrans|animations)|menu|interactif|interactions|boutons?.*(?:potentiomètre|capteur)|potentiomètre.*bouton|physique|algorithme|générat(?:eur|if)|programmable|multi[- ]/i;
-  const medium=/animation|défile|texte|clignot|change|bouton|potentiomètre|déplace|rebond|aléatoire|progressiv|plusieurs|enchaîn|couleurs|vitesse|effet|transition/i;
+  const complex=/tetris|puzzle|plateforme|labyrinthe|jeu|game|jouable|partie|score|niveaux?|rotation|pivote|tourne.*pi[eè]ce|collision|gravité|obstacle|ennemi|serpent|snake|pong|pac.?man|casse.?briques|simulation|complexe|sophistiqu|plusieurs (?:étapes|modes|écrans|animations)|menu|interactif|interactions|boutons?.*(?:capteur)|physique|algorithme|générat(?:eur|if)|programmable|multi[- ]/i;
+  const medium=/animation|défile|texte|clignot|change|bouton|déplace|rebond|aléatoire|progressiv|plusieurs|enchaîn|couleurs|vitesse|effet|transition/i;
   const clauses=(p.match(/\b(?:puis|ensuite|et aussi|après|lorsque|quand|pendant que)\b/g)||[]).length;
   if(complex.test(p)||clauses>=3||p.length>550)return {level:'complexe',tokens:8000};
   if(medium.test(p)||clauses>=1||p.length>160)return {level:'intermédiaire',tokens:4000};
