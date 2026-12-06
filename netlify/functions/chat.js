@@ -70,7 +70,7 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 - Utiliser la méthode \`fb.text()\` avec la police \`font5x8.bin\`.
 - Utiliser la méthode \`fb.pixel(x, y)\` pour lire les pixels du framebuffer plutôt que de manipuler directement ses bits.
 - Effacer le framebuffer avant de dessiner chaque nouvelle image.
-- Pour faire défiler un message, modifier progressivement sa coordonnée horizontale, de x = 16 jusqu'à sa disparition complète à gauche.
+- Défilement de droite à gauche, avec une fenêtre sur le framebuffer : dessiner le texte une fois dans un framebuffer large, à x = 16. À chaque image, afficher les 16 colonnes qui commencent à l'offset, puis AUGMENTER l'offset de 1. Commencer à offset = 0 (le texte entre par la droite), continuer jusqu'à offset = 16 + largeur_du_texte (le texte a complètement disparu à gauche), puis recommencer à offset = 0. Un offset qui DIMINUE inverse le sens (le texte part vers la droite) et cache la fin du texte : ne jamais diminuer l'offset.
 - Convertir les coordonnées du framebuffer en indices LED avec la fonction \`xy_to_index(x, y)\` imposée par les consignes matérielles.
 - Transmettre les données aux LED avec \`neopixel_write\`.
 - Respecter impérativement l'ordre des couleurs GRB et la luminosité maximale autorisée.
@@ -79,7 +79,7 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 
 Avant de produire le programme, vérifier que :
 - Le texte apparaît effectivement dans la zone visible.
-- Tous les textes défilent intégralement, sauf si l'utilisateur a demandé un affichage fixe.
+- Tous les textes défilent intégralement, sauf si l'utilisateur a demandé un affichage fixe. Le défilement montre TOUTES les lettres, de la première à la dernière, avant de recommencer. Le texte entre par la droite et sort par la gauche.
 - La police préinstallée est utilisée.
 - Les coordonnées des pixels restent valides.
 - La luminosité respecte les limites imposées.
