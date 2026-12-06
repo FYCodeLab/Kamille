@@ -283,12 +283,24 @@ async function espExec(src){
   const marker='KAMILLE_RESULT_'+Math.random().toString(36).slice(2);
   const command='exec('+JSON.stringify('try:\n'+src.split('\n').map(l=>'    '+l).join('\n')+'\nexcept Exception as e:\n    print('+JSON.stringify(marker+'_ERROR')+', repr(e))\nelse:\n    print('+JSON.stringify(marker+'_OK')+')')+')';
   await espWrite(command+'\r');
-  const out=await espWait('>>> ',15000);
-  const lines=out.split(/\r?\n/);
-  const error=lines.find(l=>l.startsWith(marker+'_ERROR'));
-  if(error)throw Error(error.slice(marker.length+7));
-  if(!lines.some(l=>l.trim()===marker+'_OK'))throw Error('Commande non confirmée : '+out.slice(-500));
-  return out;
+  // Wait for the result marker as a whole output line. Do not stop at the
+  // first '>>> ' prompt: a stray prompt can arrive before the exec output,
+  // and then the load fails with an empty 'Commande non confirmée'. The echo
+  // of the command contains the marker name inside print("..."), so only a
+  // line that IS the marker counts (the echo's line starts with print(").
+  const end=Date.now()+15000;
+  while(Date.now()<end){
+    if(!espPort)throw Error('USB déconnecté');
+    const lines=espBuf.split(/\r?\n/);
+    const error=lines.find(l=>l.startsWith(marker+'_ERROR'));
+    if(error)throw Error(error.slice(marker.length+7));
+    if(lines.some(l=>l.trim()===marker+'_OK')){
+      const out=espBuf;
+      return out;
+    }
+    await espSleep(25);
+  }
+  throw Error('Commande non confirmée : '+espBuf.slice(-500));
 }
 async function espEnterRepl(){
   espBuf='';
@@ -362,6 +374,7 @@ async function loadCodeFromBoard(){
       if(content.trim()){
         $('code').value=content;update();
         codeSent=true;updateSendBtn();
+        status('Code de l’ESP32 chargé dans l’éditeur.','success');
       }else{
         $('code').value='';update();
         codeSent=false;updateSendBtn();
@@ -376,7 +389,7 @@ async function loadCodeFromBoard(){
       loadRetryTimer=setTimeout(()=>{
         loadRetryTimer=null;
         if(espPort&&!espBusy&&!$('code').value.trim())loadCodeFromBoard();
-      },50000);
+      },45000);
     }
   }finally{espBusy=false;espUi();}
 }
