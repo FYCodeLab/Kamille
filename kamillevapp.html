@@ -327,6 +327,11 @@ async function loadCodeFromBoard(){
   if(!espPort||espBusy)return;
   espBusy=true;espUi();
   try{
+    // The board auto-runs code.py on connect, so the REPL is not listening:
+    // a command sent while the program runs lands in the serial input
+    // buffer and comes back mangled (SyntaxError, 'Commande non
+    // confirmée'). Interrupt the program first, like the send does.
+    await espEnterRepl();
     const content=await readCodeFromBoard();
     boardCode=content;
     if(!$('code').value.trim()){
@@ -338,8 +343,16 @@ async function loadCodeFromBoard(){
         codeSent=false;updateSendBtn();
       }
     }
+    // Restart the program so it keeps playing on the LEDs after the
+    // interruption (only when there is one).
+    if(content.trim()){
+      await espSleep(200);
+      await espWrite('\x04');
+      await espCollect(4000);
+    }
   }catch(e){
     status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e),'error');
+    if(espPort){try{await espWrite('\x03');}catch(err){}}
   }finally{espBusy=false;espUi();}
 }
 async function replayCode(){
