@@ -55,7 +55,11 @@ async function tryUnlock(pw){
     const res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'unlock',password:pw})});
     const data=await res.json();
     if(!res.ok)throw Error(data.error||'Mot de passe incorrect.');
-    sessionStorage.setItem('kamille_pw',pw);hideLock();loadCodeFromBoard();return true;
+    sessionStorage.setItem('kamille_pw',pw);hideLock();
+    // On login the visible script is deleted first: the browser may have
+    // restored stale code in the editor, and the load only fills an empty
+    // editor with the board's current code.py.
+    $('code').value='';update();codeSent=false;updateSendBtn();loadCodeFromBoard();return true;
   }catch(e){showLock('🔒 '+e.message);return false;}
 }
 $('lockPassword').addEventListener('input',e=>{e.target.value=normalisePassword(e.target.value);});
