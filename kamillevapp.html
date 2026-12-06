@@ -291,10 +291,17 @@ async function espExec(src){
 }
 async function espEnterRepl(){
   espBuf='';
-  await espWrite('\x03');
-  await espSleep(600);
-  await espWrite('\r');
-  await espWait('>>> ',8000);
+  // Retry: after a reload/reconnect the board may still be booting, so the
+  // first Ctrl-C can be lost and no '>>> ' ever comes back.
+  let lastErr=null;
+  for(let attempt=0;attempt<3;attempt++){
+    await espWrite('\x03');
+    await espSleep(600);
+    await espWrite('\r');
+    try{await espWait('>>> ',3000);lastErr=null;break;}
+    catch(e){lastErr=e;espBuf='';}
+  }
+  if(lastErr)throw lastErr;
   // Flush: one more empty line so a stale prompt or a Ctrl-C queued during the
   // boot cannot land in the first command. Best effort only.
   try{await espWrite('\r');await espWait('>>> ',2000);}catch(e){}
@@ -332,6 +339,9 @@ async function loadCodeFromBoard(){
     // buffer and comes back mangled (SyntaxError, 'Commande non
     // confirmée'). Interrupt the program first, like the send does.
     await espEnterRepl();
+    // Stop the program and turn the LEDs off: on (re)connect the program
+    // stays stopped until the user presses play (no auto-play on reload).
+    await espExec("import digitalio, microcontroller\nfrom neopixel_write import neopixel_write\npin=digitalio.DigitalInOut(microcontroller.pin.GPIO3)\npin.switch_to_output()\nneopixel_write(pin, bytearray(768))\npin.deinit()");
     const content=await readCodeFromBoard();
     boardCode=content;
     if(!$('code').value.trim()){
@@ -342,13 +352,6 @@ async function loadCodeFromBoard(){
         $('code').value='';update();
         codeSent=false;updateSendBtn();
       }
-    }
-    // Restart the program so it keeps playing on the LEDs after the
-    // interruption (only when there is one).
-    if(content.trim()){
-      await espSleep(200);
-      await espWrite('\x04');
-      await espCollect(4000);
     }
   }catch(e){
     status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e),'error');
