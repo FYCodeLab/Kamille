@@ -179,11 +179,11 @@ $('generate').addEventListener('click',async()=>{
     if(lineCount>700||byteCount>35*1024)throw Error('Code trop long ('+lineCount+' lignes, '+byteCount+' octets). Réduisez les détails secondaires, sans supprimer les fonctions essentielles.');
     $('code').value=generated;update();
     const warnings=[];
-    if(!/board\.IO7/.test(content))warnings.push('GPIO7 absent');
+    if(!/GPIO3/.test(content))warnings.push('GPIO3 absent');
     if(!/finally\s*:/.test(content))warnings.push('bloc finally absent');
     if(!/monotonic\s*\(/.test(content))warnings.push('timer absent');
-    if(/brightness\s*=\s*(?:0\.[1-9]|[1-9])/.test(content))warnings.push('luminosité à vérifier');
-    status(warnings.length?'⚠️ Code généré, à vérifier : '+warnings.join(', ')+'.':'✅ Code généré ('+budget.level+', '+lineCount+' lignes) · GPIO7. Vous pouvez le modifier et le télécharger.',warnings.length?'error':'success');
+    const lv=content.match(/level\s*=\s*(\d+)/);if(lv&&+lv[1]>15)warnings.push('niveau trop élevé (max 15)');
+    status(warnings.length?'⚠️ Code généré, à vérifier : '+warnings.join(', ')+'.':'✅ Code généré ('+budget.level+', '+lineCount+' lignes) · GPIO3. Vous pouvez le modifier et le télécharger.',warnings.length?'error':'success');
   }catch(e){status('❌ '+(e instanceof TypeError?'Connexion impossible : vérifiez HTTPS, le réseau et CORS.':e.message),'error')}
   finally{generating=false;$('generate').disabled=false}
 });
@@ -194,49 +194,65 @@ const pipSendImg=$('pipSend');const pipStill='assets/pip-board2.gif';const pipAn
 function animatePip(){if(!pipSendImg)return;pipSendImg.src=pipAnimated+'?t='+Date.now();clearTimeout(pipTimer);pipTimer=setTimeout(()=>{pipSendImg.src=pipStill;},8000);}
 document.querySelector('.send-group').addEventListener('click',animatePip);
 // --- ESP32 over USB (Web Serial, Chrome/Edge only) ---
-// Top-right pill is the indicator: grey = not connected, red = connected. Click it to connect.
+// Tested method (CircuitPython 10.3.1, ESP32-C3): standard REPL (>>>), NEVER raw REPL.
+// Transfer: Python commands via exec() with a unique OK/ERROR marker per command,
+// code sent in ~96-byte hex chunks to /kamille_test.tmp, size verified with os.stat(),
+// old code.py backed up to the single /kamille_backup.py, tmp renamed to /code.py,
+// Ctrl-D soft reboot, then serial output is watched for runtime errors.
+// This board exposes no CIRCUITPY USB drive, so there is no folder picker anymore.
+// Top-right pill is the indicator: grey = not connected, red = connected.
 const espStatusBtn=$('espStatus');
-const esp={port:null,reader:null,writer:null,connected:false,buf:'',waiters:[]};
+const sendBtn=document.querySelector('.send');
+let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0;
+const espEnc=new TextEncoder();
+const espSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setEspConnected(on){
-  esp.connected=on;
   espStatusBtn.classList.toggle('connected',on);
   espStatusBtn.textContent=on?'🔴 ESP32-C3 · GPIO7 · connecté':'⚪ ESP32-C3 · GPIO7 · non connecté';
   espStatusBtn.title=on?'ESP32 connecté — cliquer pour déconnecter':'ESP32 non connecté — cliquer pour connecter par USB';
 }
-function espNotify(){const w=esp.waiters.splice(0);w.forEach(f=>f());}
-async function espReadLoop(){
-  try{while(esp.port&&esp.port.readable){const{value,done}=await esp.reader.read();if(done)break;if(value){esp.buf+=new TextDecoder().decode(value);espNotify();}}}catch(e){}
+function espUi(){espStatusBtn.disabled=espBusy;sendBtn.disabled=espBusy;}
+async function espWrite(s){if(!espWriter)throw Error('USB déconnecté');await espWriter.write(espEnc.encode(s));}
+async function espWait(marker,ms=5000){
+  const end=Date.now()+ms;
+  while(Date.now()<end){
+    if(!espPort)throw Error('USB déconnecté');
+    const i=espBuf.indexOf(marker);
+    if(i>=0){const s=espBuf.slice(0,i);espBuf=espBuf.slice(i+marker.length);return s;}
+    await espSleep(25);
+  }
+  throw Error('Pas de réponse attendue : '+JSON.stringify(marker));
 }
-function espWaitFor(marker,timeoutMs){
-  return new Promise(resolve=>{
-    const check=()=>{const i=esp.buf.indexOf(marker);if(i>=0){const out=esp.buf.slice(0,i+marker.length);esp.buf=esp.buf.slice(i+marker.length);return out;}return null;};
-    const first=check();if(first!==null){resolve(first);return;}
-    const to=setTimeout(()=>{const j=esp.waiters.indexOf(wrapped);if(j>=0)esp.waiters.splice(j,1);const out=esp.buf;esp.buf='';resolve(out);},timeoutMs);
-    const wrapped=()=>{const out=check();if(out!==null){clearTimeout(to);resolve(out);}};
-    esp.waiters.push(wrapped);
-  });
+async function espClose(){
+  espEpoch++;
+  const r=espReader,w=espWriter,p=espPort;
+  espPort=null;espReader=null;espWriter=null;espBuf='';
+  setEspConnected(false);espUi();
+  try{await r?.cancel();}catch(e){}
+  try{r?.releaseLock();}catch(e){}
+  try{w?.releaseLock();}catch(e){}
+  try{await p?.close();}catch(e){}
 }
-async function espOpenPort(port){
+async function espOpen(port){
   await port.open({baudRate:115200});
-  esp.port=port;
-  esp.writer=port.writable.getWriter();
-  esp.reader=port.readable.getReader();
-  esp.buf='';esp.waiters=[];
-  espReadLoop();
-  setEspConnected(true);
-}
-async function espClosePort(){
-  try{if(esp.reader){await esp.reader.cancel();esp.reader.releaseLock();}}catch(e){}
-  try{if(esp.writer){esp.writer.releaseLock();}}catch(e){}
-  try{if(esp.port){await esp.port.close();}}catch(e){}
-  esp.port=null;esp.reader=null;esp.writer=null;
-  setEspConnected(false);
+  espPort=port;espReader=port.readable.getReader();espWriter=port.writable.getWriter();espBuf='';
+  const e=++espEpoch,r=espReader,dec=new TextDecoder();
+  setEspConnected(true);espUi();
+  (async()=>{
+    try{
+      while(e===espEpoch){
+        const{value,done}=await r.read();
+        if(done)break;
+        if(value)espBuf=(espBuf+dec.decode(value,{stream:true})).slice(-100000);
+      }
+    }catch(err){}
+    finally{if(e===espEpoch){await espClose();status('ESP32 débranché.','error');}}
+  })();
 }
 async function connectEsp(){
   if(!('serial' in navigator)){status('❌ USB non supporté par ce navigateur — utilisez Chrome ou Edge.','error');return false;}
   try{
-    const port=await navigator.serial.requestPort();
-    await espOpenPort(port);
+    await espOpen(await navigator.serial.requestPort());
     status('✅ ESP32 connecté par USB.','success');
     return true;
   }catch(e){
@@ -245,87 +261,102 @@ async function connectEsp(){
     return false;
   }
 }
-async function disconnectEsp(){await espClosePort();status('ESP32 déconnecté.','');}
-espStatusBtn.addEventListener('click',async()=>{if(esp.connected){await disconnectEsp();}else{await connectEsp();}});
+async function disconnectEsp(){await espClose();status('ESP32 déconnecté.','');}
+espStatusBtn.addEventListener('click',async()=>{if(espBusy)return;if(espPort){await disconnectEsp();}else{await connectEsp();}});
 if('serial' in navigator){
-  navigator.serial.addEventListener('connect',async e=>{if(!esp.connected){try{await espOpenPort(e.target);status('✅ ESP32 branché et connecté.','success');}catch(err){}}});
-  navigator.serial.addEventListener('disconnect',async e=>{if(esp.port===e.target){await espClosePort();status('⚠️ ESP32 débranché.','error');}});
-  navigator.serial.getPorts().then(async ports=>{if(ports.length&&!esp.connected){try{await espOpenPort(ports[0]);status('✅ ESP32 détecté et connecté.','success');}catch(err){}}});
+  // getPorts() only returns ports this site was already granted: never an unrelated device.
+  navigator.serial.addEventListener('connect',async e=>{if(!espPort&&!espBusy){try{const ports=await navigator.serial.getPorts();if(ports.includes(e.target)){await espOpen(e.target);status('✅ ESP32 branché et connecté.','success');}}catch(err){}}});
+  navigator.serial.addEventListener('disconnect',async e=>{if(e.target===espPort){await espClose();status('ESP32 débranché.','error');}});
+  navigator.serial.getPorts().then(async ports=>{if(ports.length&&!espPort){try{await espOpen(ports[0]);status('✅ ESP32 détecté et connecté.','success');}catch(err){}}});
+}
+// Run one Python snippet on the board through the standard REPL and wait for its
+// unique confirmation marker. Only a marker on its own response line counts, never
+// the echoed command (the echo starts with "exec(", not with the marker).
+async function espExec(src){
+  espBuf='';
+  const marker='KAMILLE_RESULT_'+Math.random().toString(36).slice(2);
+  const command='exec('+JSON.stringify('try:\n'+src.split('\n').map(l=>'    '+l).join('\n')+'\nexcept Exception as e:\n    print('+JSON.stringify(marker+'_ERROR')+', repr(e))\nelse:\n    print('+JSON.stringify(marker+'_OK')+')')+')';
+  await espWrite(command+'\r');
+  const out=await espWait('>>> ',15000);
+  const lines=out.split(/\r?\n/);
+  const error=lines.find(l=>l.startsWith(marker+'_ERROR'));
+  if(error)throw Error(error.slice(marker.length+7));
+  if(!lines.some(l=>l.trim()===marker+'_OK'))throw Error('Commande non confirmée : '+out.slice(-500));
+  return out;
+}
+async function espEnterRepl(){
+  espBuf='';
+  await espWrite('\x03');
+  await espSleep(600);
+  await espWrite('\r');
+  await espWait('>>> ',8000);
+}
+// Collect serial output for a while (used after the soft reboot to watch the program run).
+async function espCollect(ms){
+  espBuf='';
+  await espSleep(ms);
+  const out=espBuf;espBuf='';
+  return out;
 }
 async function sendCodeToEsp(code){
+  if(espBusy)return;
+  espBusy=true;espUi();
   try{
-    status('📤 Envoi du code sur l’ESP32…','');
-    await esp.writer.write(new TextEncoder().encode('\x03'));
-    await new Promise(r=>setTimeout(r,300));
-    await esp.writer.write(new TextEncoder().encode('\x01'));
-    await espWaitFor('raw REPL',2000);
-    const bytes=new TextEncoder().encode(code+'\n');
-    for(let i=0;i<bytes.length;i+=200){await esp.writer.write(bytes.slice(i,i+200));await new Promise(r=>setTimeout(r,30));}
-    await esp.writer.write(new TextEncoder().encode('\x04'));
-    const out=await espWaitFor('OK',8000);
-    await esp.writer.write(new TextEncoder().encode('\x02'));
-    if(out.includes('OK')){status('✅ Code envoyé, l’ESP32 l’exécute.','success');}
-    else{status('⚠️ Code envoyé, mais pas de confirmation « OK » de l’ESP32. Vérifiez le branchement.','error');}
-  }catch(e){status('❌ Envoi impossible : '+(e.message||e),'error');}
+    if(!espPort){
+      status('Connexion à l’ESP32…','');
+      const ok=await connectEsp();
+      if(!ok)return;
+    }
+    status('Préparation de l’ESP32…','');
+    await espEnterRepl();
+    await espExec("import os\nwith open('/kamille_test.tmp', 'wb') as f:\n    f.write(b'')\n");
+    const bytes=espEnc.encode(code+'\n');
+    for(let i=0;i<bytes.length;i+=96){
+      const hex=Array.from(bytes.slice(i,i+96),b=>'\\x'+b.toString(16).padStart(2,'0')).join('');
+      await espExec("with open('/kamille_test.tmp','ab') as f:\n    f.write(b'"+hex+"')");
+      status('Transfert du programme : '+Math.min(100,Math.round(((i+96)/bytes.length)*100))+' %','');
+    }
+    status('Vérification du programme…','');
+    await espExec("assert os.stat('/kamille_test.tmp')[6] == "+bytes.length);
+    status('Sauvegarde et remplacement de code.py…','');
+    const out=await espExec(`names = os.listdir('/')
+backup = None
+if 'code.py' in names:
+    backup = '/kamille_backup.py'
+    try:
+        os.remove(backup)
+    except Exception:
+        pass
+    os.rename('/code.py', backup)
+try:
+    os.rename('/kamille_test.tmp', '/code.py')
+except Exception:
+    if backup is not None:
+        os.rename(backup, '/code.py')
+    raise
+print('SAVED', backup)
+`);
+    if(!out.split(/\r?\n/).some(l=>l.trim().startsWith('SAVED')))throw Error('Enregistrement non confirmé');
+    status('Programme enregistré, redémarrage…','');
+    await espSleep(200);
+    await espWrite('\x04');
+    const runOut=await espCollect(4000);
+    const tb=runOut.indexOf('Traceback');
+    if(tb>=0){
+      const lines=runOut.slice(tb).split(/\r?\n/).filter(Boolean).slice(-4);
+      status('❌ Erreur Python : '+lines.join(' '),'error');
+    }else{
+      status('Programme lancé !','success');
+    }
+  }catch(e){
+    status('❌ '+(e.message||e),'error');
+    if(espPort){try{await espWrite('\x03');}catch(err){}}
+  }finally{espBusy=false;espUi();}
 }
-// --- Envoi par le lecteur USB CIRCUITPY (méthode principale) ---
-// 1) l'ancien code.py est copié en code_AAAA-MM-JJ_HH-MM-SS.py, 2) le nouveau
-// code remplace code.py, 3) CircuitPython relance le programme tout seul.
-// Le dossier du lecteur est mémorisé (IndexedDB) pour ne pas le redemander.
-let circuitpyDir=null;
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('kamille',1);r.onupgradeneeded=()=>r.result.createObjectStore('handles');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function idbSaveHandle(h){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction('handles','readwrite');tx.objectStore('handles').put(h,'circuitpy');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
-async function idbLoadHandle(){try{const db=await idbOpen();return await new Promise((res,rej)=>{const tx=db.transaction('handles','readonly');const q=tx.objectStore('handles').get('circuitpy');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});}catch(e){return null;}}
-async function ensureDrive(){
-  if(circuitpyDir){
-    if(await circuitpyDir.queryPermission({mode:'readwrite'})==='granted')return circuitpyDir;
-    if(await circuitpyDir.requestPermission({mode:'readwrite'})==='granted')return circuitpyDir;
-    circuitpyDir=null;
-  }
-  status('📂 Première fois : dans la fenêtre qui s’ouvre, choisissez le lecteur de l’ESP32 (il s’appelle ESPC3, ou CIRCUITPY). Une seule fois — la page s’en souviendra ensuite.','');
-  circuitpyDir=await window.showDirectoryPicker({id:'circuitpy',mode:'readwrite'});
-  await idbSaveHandle(circuitpyDir);
-  return circuitpyDir;
-}
-async function driveRead(name){try{const h=await circuitpyDir.getFileHandle(name);return await(await h.getFile()).text();}catch(e){return null;}}
-async function driveWrite(name,text){const h=await circuitpyDir.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(text);await w.close();}
-async function driveLooksLikeCircuitpy(){
-  if(/^(circuitpy|espc3|esp32)/i.test(circuitpyDir.name||''))return true;
-  for(const n of ['code.py','boot.py','lib']){try{await circuitpyDir.getFileHandle(n);return true;}catch(e){}try{await circuitpyDir.getDirectoryHandle(n);return true;}catch(e){}}
-  return false;
-}
-function stampNow(){const d=new Date();const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+'-'+z(d.getMinutes())+'-'+z(d.getSeconds());}
-async function sendCodeByDrive(code){
-  const dir=await ensureDrive();
-  if(!await driveLooksLikeCircuitpy()){status('⚠️ Ce dossier ne ressemble pas au lecteur de l’ESP32 (ni ESPC3/CIRCUITPY, ni code.py, ni boot.py, ni lib) — choisissez le lecteur ESPC3 de l’ESP32.','error');circuitpyDir=null;return false;}
-  const stamp=stampNow();
-  const old=await driveRead('code.py');
-  if(old!==null&&old.trim()!==''){
-    await driveWrite('code_'+stamp+'.py',old);
-    status('💾 Ancien code.py sauvegardé sous code_'+stamp+'.py — écriture du nouveau code…','');
-  }
-  await driveWrite('code.py',code);
-  if(esp.connected){try{await esp.writer.write(new TextEncoder().encode('\x03\x04'));}catch(e){}}
-  status('✅ Nouveau code.py écrit sur l’ESP32, il s’exécute.'+(old!==null&&old.trim()!==''?' Ancien code sauvegardé sous code_'+stamp+'.py.':''),'success');
-  return true;
-}
-document.querySelector('.send').addEventListener('click',async()=>{
+sendBtn.addEventListener('click',async()=>{
   const code=$('code').value;
   if(!code.trim()){status('⚠️ Il n’y a pas de code à envoyer — générez-en un d’abord.','error');return;}
-  if(!window.showDirectoryPicker){
-    status('🔌 Ce navigateur ne permet pas d’écrire sur le lecteur USB — envoi par le port série…','');
-    if(!esp.connected){const ok=await connectEsp();if(!ok)return;}
-    await sendCodeToEsp(code);
-    return;
-  }
-  try{
-    const done=await sendCodeByDrive(code);
-    if(done)return;
-    status('Envoi annulé — aucun code envoyé.','error');
-  }catch(e){
-    if(e&&e.name==='AbortError'){status('Envoi annulé — aucun code envoyé.','error');}
-    else{status('❌ Écriture sur le lecteur impossible : '+(e.message||e),'error');}
-  }
+  await sendCodeToEsp(code);
 });
-(async()=>{circuitpyDir=await idbLoadHandle();})();
+espUi();
 </script></body></html>
