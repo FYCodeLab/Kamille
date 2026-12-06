@@ -291,14 +291,15 @@ async function espExec(src){
 }
 async function espEnterRepl(){
   espBuf='';
-  // Retry: after a reload/reconnect the board may still be booting, so the
-  // first Ctrl-C can be lost and no '>>> ' ever comes back.
+  // Retry: after a reload/reconnect the board may still be booting, so a
+  // Ctrl-C can be lost and no '>>> ' ever comes back. Send it as a burst
+  // and wait longer, so at least one lands once the board is listening.
   let lastErr=null;
   for(let attempt=0;attempt<3;attempt++){
-    await espWrite('\x03');
+    await espWrite('\x03\x03\x03');
     await espSleep(600);
     await espWrite('\r');
-    try{await espWait('>>> ',3000);lastErr=null;break;}
+    try{await espWait('>>> ',5000);lastErr=null;break;}
     catch(e){lastErr=e;espBuf='';}
   }
   if(lastErr)throw lastErr;
@@ -334,6 +335,11 @@ async function loadCodeFromBoard(){
   if(!espPort||espBusy)return;
   espBusy=true;espUi();
   try{
+    // Wait until the board is actually outputting (its program or its boot
+    // banner): that proves it is up and the serial link is live. Sending
+    // Ctrl-C while it is still booting is lost, the program then runs on
+    // and the read times out waiting for '>>> '.
+    for(let i=0;i<100&&!espBuf;i++)await espSleep(50);
     // The board auto-runs code.py on connect, so the REPL is not listening:
     // a command sent while the program runs lands in the serial input
     // buffer and comes back mangled (SyntaxError, 'Commande non
@@ -354,7 +360,7 @@ async function loadCodeFromBoard(){
       }
     }
   }catch(e){
-    status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e),'error');
+    status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e)+'. Essaie de déconnecter puis reconnecter l’ESP32 (clique sur le bouton rouge en haut à droite, puis sur Connecter).','error');
     if(espPort){try{await espWrite('\x03');}catch(err){}}
   }finally{espBusy=false;espUi();}
 }
