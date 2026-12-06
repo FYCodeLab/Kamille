@@ -195,7 +195,7 @@ document.querySelector('.send-group').addEventListener('click',animatePip);
 // Top-right pill is the indicator: grey = not connected, red = connected.
 const espStatusBtn=$('espStatus');
 const sendBtn=document.querySelector('.send');const sendGroup=document.querySelector('.send-group');const sentPlay=$('sentPlay');const sentStop=$('sentStop');
-let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0,codeSent=false,boardCode='',loadRetryTimer=null;
+let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0,codeSent=false,boardCode='',loadRetryTimer=null,programEnded=false;
 const espEnc=new TextEncoder();
 const espSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setEspConnected(on){
@@ -203,7 +203,7 @@ function setEspConnected(on){
   espStatusBtn.textContent=on?'🔴 ESP32-C3 · GPIO3 · connecté':'⚪ ESP32-C3 · GPIO3 · non connecté';
   espStatusBtn.title=on?'ESP32 connecté — cliquer pour déconnecter':'ESP32 non connecté — cliquer pour connecter par USB';
 }
-function updateSendBtn(){sendGroup.classList.toggle('sent',codeSent&&!!espPort);}
+function updateSendBtn(){sendGroup.classList.toggle('sent',!!espPort&&(codeSent||!$('code').value.trim()));}
 function espUi(){espStatusBtn.disabled=espBusy;sendBtn.disabled=espBusy;sentPlay.disabled=espBusy;sentStop.disabled=espBusy;sendBtn.classList.toggle('disconnected',!espPort);updateSendBtn();}
 function showConnectHelp(){if(!("serial" in navigator)){$('serialWarning').hidden=false;$('connectHelpGo').disabled=true;}else{$('serialWarning').hidden=true;$('connectHelpGo').disabled=false;}$('connectHelp').hidden=false;}
 function hideConnectHelp(){$('connectHelp').hidden=true;}
@@ -223,7 +223,8 @@ async function espWait(marker,ms=5000){
   throw Error('Pas de réponse attendue : '+JSON.stringify(marker));
 }
 async function espClose(){
-  if(loadRetryTimer){clearTimeout(loadRetryTimer);loadRetryTimer=null;}
+  if(loadRetryTimer){clearInterval(loadRetryTimer);loadRetryTimer=null;}
+  programEnded=false;
   espEpoch++;
   const r=espReader,w=espWriter,p=espPort;
   espPort=null;espReader=null;espWriter=null;espBuf='';
@@ -235,7 +236,7 @@ async function espClose(){
 }
 async function espOpen(port){
   await port.open({baudRate:115200});
-  espPort=port;espReader=port.readable.getReader();espWriter=port.writable.getWriter();espBuf='';
+  espPort=port;espReader=port.readable.getReader();espWriter=port.writable.getWriter();espBuf='';programEnded=false;
   const e=++espEpoch,r=espReader,dec=new TextDecoder();
   // The board reboots when the port opens: let it finish booting before the
   // pill says "connecté", or a Ctrl-C sent at Envoyer lands in the boot and
@@ -248,7 +249,7 @@ async function espOpen(port){
       while(e===espEpoch){
         const{value,done}=await r.read();
         if(done)break;
-        if(value){const s=dec.decode(value,{stream:true});espBuf=(espBuf+s).slice(-100000);const log=$('espLog');if(log){log.textContent=(log.textContent+s).slice(-12000);log.scrollTop=log.scrollHeight;}}
+        if(value){const s=dec.decode(value,{stream:true});if(s.includes('Code done running.'))programEnded=true;espBuf=(espBuf+s).slice(-100000);const log=$('espLog');if(log){log.textContent=(log.textContent+s).slice(-12000);log.scrollTop=log.scrollHeight;}}
       }
     }catch(err){}
     finally{if(e===espEpoch){await espClose();status('ESP32 débranché.','error');}}
@@ -302,14 +303,14 @@ async function espExec(src){
   }
   throw Error('Commande non confirmée : '+espBuf.slice(-500));
 }
-async function espEnterRepl(){
+async function espEnterRepl(maxAttempts=3){
   espBuf='';
   // Retry: after a reload/reconnect the board may still be booting, so a
   // Ctrl-C can be lost and no '>>> ' ever comes back. Wait longer per
   // attempt. (Do NOT burst several Ctrl-Cs: the extras stay in the board's
   // input buffer and interrupt the next exec with KeyboardInterrupt.)
   let lastErr=null;
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<maxAttempts;attempt++){
     await espWrite('\x03');
     await espSleep(600);
     await espWrite('\r');
@@ -363,8 +364,11 @@ async function loadCodeFromBoard(){
     // The board auto-runs code.py on connect, so the REPL is not listening:
     // a command sent while the program runs lands in the serial input
     // buffer and comes back mangled (SyntaxError, 'Commande non
-    // confirmée'). Interrupt the program first, like the send does.
-    await espEnterRepl();
+    // confirmée'). Interrupt the program first, like the send does. One
+    // attempt only, so a failure releases espBusy fast and the stop button
+    // becomes pressable soon after reload; the program-end retry below
+    // still loads the code when the program ends.
+    await espEnterRepl(1);
     // Stop the program and turn the LEDs off: on (re)connect the program
     // stays stopped until the user presses play (no auto-play on reload).
     await espExec("import digitalio, microcontroller\nfrom neopixel_write import neopixel_write\npin=digitalio.DigitalInOut(microcontroller.pin.GPIO3)\npin.switch_to_output()\nneopixel_write(pin, bytearray(768))\npin.deinit()");
@@ -382,14 +386,19 @@ async function loadCodeFromBoard(){
     }
   }catch(e){
     status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e)+'. Le code sera chargé quand le programme en cours se terminera.','error');
-    // The program lasts 60s at most: retry once after it has ended on its
-    // own and the board is back at the REPL, where the read works. Only
-    // while the editor is still empty and the board still connected.
+    // Retry as soon as the program ends on its own (the board prints
+    // "Code done running."), instead of waiting a fixed delay even when
+    // the program only lasted 10s. Poll the flag the read loop sets; keep
+    // a 65s cap as a fallback. Only while the editor is still empty and
+    // the board still connected.
     if(!loadRetryTimer){
-      loadRetryTimer=setTimeout(()=>{
-        loadRetryTimer=null;
-        if(espPort&&!espBusy&&!$('code').value.trim())loadCodeFromBoard();
-      },45000);
+      const started=Date.now();
+      loadRetryTimer=setInterval(()=>{
+        if(programEnded||Date.now()-started>65000){
+          clearInterval(loadRetryTimer);loadRetryTimer=null;
+          if(espPort&&!espBusy&&!$('code').value.trim())loadCodeFromBoard();
+        }
+      },1000);
     }
   }finally{espBusy=false;espUi();}
 }
@@ -429,6 +438,8 @@ async function stopCode(){
     await espEnterRepl();
     await espExec("import digitalio, microcontroller\nfrom neopixel_write import neopixel_write\npin=digitalio.DigitalInOut(microcontroller.pin.GPIO3)\npin.switch_to_output()\nneopixel_write(pin, bytearray(768))\npin.deinit()");
     status('Programme arrêté, LED éteintes.','success');
+    programEnded=true;
+    setTimeout(()=>{if(espPort&&!espBusy&&!$('code').value.trim())loadCodeFromBoard();},200);
   }catch(e){
     status('❌ '+step+' — '+(e.message||e)+' — réessaie dans quelques secondes, la carte est peut-être encore en train de démarrer. Le programme s’arrête aussi tout seul au bout de 60 s.','error');
   }finally{espBusy=false;espUi();}
