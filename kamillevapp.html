@@ -293,11 +293,12 @@ async function espExec(src){
 async function espEnterRepl(){
   espBuf='';
   // Retry: after a reload/reconnect the board may still be booting, so a
-  // Ctrl-C can be lost and no '>>> ' ever comes back. Send it as a burst
-  // and wait longer, so at least one lands once the board is listening.
+  // Ctrl-C can be lost and no '>>> ' ever comes back. Wait longer per
+  // attempt. (Do NOT burst several Ctrl-Cs: the extras stay in the board's
+  // input buffer and interrupt the next exec with KeyboardInterrupt.)
   let lastErr=null;
   for(let attempt=0;attempt<3;attempt++){
-    await espWrite('\x03\x03\x03');
+    await espWrite('\x03');
     await espSleep(600);
     await espWrite('\r');
     try{await espWait('>>> ',5000);lastErr=null;break;}
@@ -362,7 +363,6 @@ async function loadCodeFromBoard(){
     }
   }catch(e){
     status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e)+'. Le code sera chargé quand le programme en cours se terminera.','error');
-    if(espPort){try{await espWrite('\x03');}catch(err){}}
     // The program lasts 60s at most: retry once after it has ended on its
     // own and the board is back at the REPL, where the read works. Only
     // while the editor is still empty and the board still connected.
@@ -370,7 +370,7 @@ async function loadCodeFromBoard(){
       loadRetryTimer=setTimeout(()=>{
         loadRetryTimer=null;
         if(espPort&&!espBusy&&!$('code').value.trim())loadCodeFromBoard();
-      },65000);
+      },50000);
     }
   }finally{espBusy=false;espUi();}
 }
