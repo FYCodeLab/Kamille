@@ -239,7 +239,13 @@ async function espOpen(port){
   // The board reboots when the port opens: let it finish booting before the
   // pill says "connecté", or a Ctrl-C sent at Envoyer lands in the boot and
   // interrupts the first command instead (KeyboardInterrupt on the flash write).
-  await espSleep(1500);
+  // Send Ctrl-C repeatedly during that boot window so code.py does not
+  // auto-run: the board drops to the REPL instead (no auto-play on connect),
+  // and the code can then be read without interrupting a running program.
+  // A Ctrl-C sent once the program is already running was repeatedly lost
+  // on (re)connect (the program kept counting down while the read timed
+  // out), so catching the boot is the reliable way in.
+  for(let i=0;i<10;i++){try{await espWrite('\x03');}catch(err){}await espSleep(150);}
   espBuf='';
   setEspConnected(true);espUi();loadCodeFromBoard();
   (async()=>{
