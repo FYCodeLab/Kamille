@@ -350,7 +350,11 @@ async function readCodeFromBoard(){
   const e=out.indexOf('KAMILLE_CODE_END',b+'KAMILLE_CODE_BEGIN'.length);
   if(b<0||e<0||e<=b)return '';
   let content=out.slice(b+'KAMILLE_CODE_BEGIN'.length,e);
-  if(content.startsWith('\n'))content=content.slice(1);
+  // The board sends CRLF line endings, so the newline after BEGIN is
+  // '\r\n', not '\n'. Strip it, or the editor shows an empty line 1 and
+  // the program starts on line 2.
+  if(content.startsWith('\r\n'))content=content.slice(2);
+  else if(content.startsWith('\n'))content=content.slice(1);
   return content;
 }
 // Load the board's current program into the editor (only when the editor is
