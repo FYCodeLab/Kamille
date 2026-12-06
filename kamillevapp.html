@@ -323,8 +323,14 @@ async function espCollect(ms){
 async function readCodeFromBoard(){
   const src="try:\n    f=open('/code.py')\n    c=f.read()\n    f.close()\nexcept OSError:\n    c=''\nprint('KAMILLE_CODE_BEGIN')\nprint(c,end='')\nprint('KAMILLE_CODE_END')";
   const out=await espExec(src);
-  const b=out.indexOf('KAMILLE_CODE_BEGIN');
-  const e=out.indexOf('KAMILLE_CODE_END');
+  // The REPL echoes the exec command, and the echo itself contains the
+  // marker names inside print('KAMILLE_CODE_BEGIN') / print('KAMILLE_CODE_END').
+  // indexOf finds those first and returns a fragment of the command
+  // ("')\n    print(c,end='')\n    print('") instead of the file. The real
+  // output is printed after the echo, so take the LAST BEGIN and the first
+  // END after it.
+  const b=out.lastIndexOf('KAMILLE_CODE_BEGIN');
+  const e=out.indexOf('KAMILLE_CODE_END',b+'KAMILLE_CODE_BEGIN'.length);
   if(b<0||e<0||e<=b)return '';
   let content=out.slice(b+'KAMILLE_CODE_BEGIN'.length,e);
   if(content.startsWith('\n'))content=content.slice(1);
@@ -394,7 +400,7 @@ async function replayCode(){
     }
   }catch(e){
     status('❌ '+step+' — '+(e.message||e),'error');
-    if(espPort){try{await espWrite('\x03');}catch(err){}}
+    
   }finally{espBusy=false;espUi();}
 }
 // Stop the running program and turn the LEDs off: interrupt it, then write
@@ -411,8 +417,7 @@ async function stopCode(){
     await espExec("import digitalio, microcontroller\nfrom neopixel_write import neopixel_write\npin=digitalio.DigitalInOut(microcontroller.pin.GPIO3)\npin.switch_to_output()\nneopixel_write(pin, bytearray(768))\npin.deinit()");
     status('Programme arrêté, LED éteintes.','success');
   }catch(e){
-    status('❌ '+step+' — '+(e.message||e),'error');
-    if(espPort){try{await espWrite('\x03');}catch(err){}}
+    status('❌ '+step+' — '+(e.message||e)+' — réessaie dans quelques secondes, la carte est peut-être encore en train de démarrer. Le programme s’arrête aussi tout seul au bout de 60 s.','error');
   }finally{espBusy=false;espUi();}
 }
 async function sendCodeToEsp(code){
@@ -472,7 +477,7 @@ async function sendCodeToEsp(code){
     codeSent=true;boardCode=code;updateSendBtn();
   }catch(e){
     status('❌ '+step+' — '+(e.message||e),'error');
-    if(espPort){try{await espWrite('\x03');}catch(err){}}
+    
   }finally{espBusy=false;espUi();}
 }
 sendBtn.addEventListener('click',async()=>{
