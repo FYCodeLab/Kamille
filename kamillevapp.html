@@ -195,7 +195,7 @@ document.querySelector('.send-group').addEventListener('click',animatePip);
 // Top-right pill is the indicator: grey = not connected, red = connected.
 const espStatusBtn=$('espStatus');
 const sendBtn=document.querySelector('.send');const sendGroup=document.querySelector('.send-group');const sentPlay=$('sentPlay');const sentStop=$('sentStop');
-let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0,codeSent=false,boardCode='';
+let espPort=null,espReader=null,espWriter=null,espBuf='',espBusy=false,espEpoch=0,codeSent=false,boardCode='',loadRetryTimer=null;
 const espEnc=new TextEncoder();
 const espSleep=ms=>new Promise(r=>setTimeout(r,ms));
 function setEspConnected(on){
@@ -223,6 +223,7 @@ async function espWait(marker,ms=5000){
   throw Error('Pas de réponse attendue : '+JSON.stringify(marker));
 }
 async function espClose(){
+  if(loadRetryTimer){clearTimeout(loadRetryTimer);loadRetryTimer=null;}
   espEpoch++;
   const r=espReader,w=espWriter,p=espPort;
   espPort=null;espReader=null;espWriter=null;espBuf='';
@@ -239,15 +240,9 @@ async function espOpen(port){
   // The board reboots when the port opens: let it finish booting before the
   // pill says "connecté", or a Ctrl-C sent at Envoyer lands in the boot and
   // interrupts the first command instead (KeyboardInterrupt on the flash write).
-  // Send Ctrl-C repeatedly during that boot window so code.py does not
-  // auto-run: the board drops to the REPL instead (no auto-play on connect),
-  // and the code can then be read without interrupting a running program.
-  // A Ctrl-C sent once the program is already running was repeatedly lost
-  // on (re)connect (the program kept counting down while the read timed
-  // out), so catching the boot is the reliable way in.
-  for(let i=0;i<10;i++){try{await espWrite('\x03');}catch(err){}await espSleep(150);}
+  await espSleep(1500);
   espBuf='';
-  setEspConnected(true);espUi();loadCodeFromBoard();
+  setEspConnected(true);espUi();
   (async()=>{
     try{
       while(e===espEpoch){
@@ -366,8 +361,17 @@ async function loadCodeFromBoard(){
       }
     }
   }catch(e){
-    status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e)+'. Essaie de déconnecter puis reconnecter l’ESP32 (clique sur le bouton rouge en haut à droite, puis sur Connecter).','error');
+    status('⚠️ Impossible de lire le code de l’ESP32 — '+(e.message||e)+'. Le code sera chargé quand le programme en cours se terminera.','error');
     if(espPort){try{await espWrite('\x03');}catch(err){}}
+    // The program lasts 60s at most: retry once after it has ended on its
+    // own and the board is back at the REPL, where the read works. Only
+    // while the editor is still empty and the board still connected.
+    if(!loadRetryTimer){
+      loadRetryTimer=setTimeout(()=>{
+        loadRetryTimer=null;
+        if(espPort&&!espBusy&&!$('code').value.trim())loadCodeFromBoard();
+      },65000);
+    }
   }finally{espBusy=false;espUi();}
 }
 async function replayCode(){
