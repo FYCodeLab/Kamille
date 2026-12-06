@@ -101,14 +101,14 @@ function updateUsage(usage,model){
   if(!usage)return;
   const input=Number(usage.prompt_tokens??usage.input_tokens??0);
   const output=Number(usage.completion_tokens??usage.output_tokens??0);
-  totalInput+=input;totalOutput+=output;
+  totalInput=input;totalOutput=output;estimatedCount=0;
   const reported=Number(usage.cost);
   if(usage.cost!==undefined && usage.cost!==null && Number.isFinite(reported)){
-    totalCost+=reported;
+    totalCost=reported;
   }else{
     const rates=PRICES[model];
-    if(rates){totalCost+=(input*rates.input+output*rates.output)/1e6;estimatedCount++}
-    else estimatedCount++;
+    if(rates){totalCost=(input*rates.input+output*rates.output)/1e6;estimatedCount++}
+    else{totalCost=0;estimatedCount++;}
   }
   const cents=(totalCost*100).toLocaleString('fr-FR',{minimumFractionDigits:4,maximumFractionDigits:4});
   $('usage').textContent=`💰 Tokens : ${(totalInput+totalOutput).toLocaleString('fr-FR')} (↑ ${totalInput.toLocaleString('fr-FR')} · ↓ ${totalOutput.toLocaleString('fr-FR')}) · Coût${estimatedCount?' ≈':''} : ${cents}¢`;
@@ -140,6 +140,7 @@ $('generate').addEventListener('click',async()=>{
   const budget=complexityBudget(prompt);
   try{
     if(!lockPassword()){showLock('Écris le mot de passe en MAJUSCULES pour ouvrir Kamille.');generating=false;$('generate').disabled=false;return;}
+    $('code').value='';update();
     const res=await fetch('/.netlify/functions/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({prompt,model,password:lockPassword()})
