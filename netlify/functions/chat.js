@@ -37,7 +37,49 @@ Dessiner via cette fonction en écrivant dans data (data[xy_to_index(x, y)*3] = 
 
 DURÉE ET EXTINCTION : Tous les programmes durent 60 secondes (image fixe, animation et défilement : 60 s). Mesurer la durée globale avec time.monotonic(), jamais de boucle infinie sans échéance. Mettre à jour environ une fois par seconde un compte à rebours dans la console : print(f"Extinction dans {restant}s   ", end="\r"). Ne jamais bloquer le programme longtemps avec un seul time.sleep : utiliser de petites pauses et vérifier régulièrement le temps. Placer l'animation dans un bloc try/finally; dans finally mettre tout data à zéro, appeler neopixel_write(pin, data) une dernière fois pour éteindre les LED, puis un message de fin (la broche GPIO3 est libérée à la sortie du with). PROGRAMMES INTERACTIFS (JEUX) : la limite de 60 secondes s'applique APRÈS la dernière action de l'utilisateur, jamais pendant une partie en cours. Chaque appui sur un bouton (ou action sur le potentiomètre) remet le minuteur à 60 secondes : mémoriser derniere_action = time.monotonic() au départ et à chaque entrée détectée, et continuer tant que time.monotonic() - derniere_action < 60 ; le compte à rebours affiche alors 60 - (time.monotonic() - derniere_action). Le programme ne s'arrête que 60 secondes après la dernière entrée, ou quand les règles du jeu l'arrêtent (fin de partie).
 
-AFFICHAGE : Si l'enfant demande un cœur, une maison, un animal ou un symbole, produire le dessin sur la matrice 16x16, pas une image externe. Pour le texte défilant, utiliser adafruit_framebuf si disponible sur le dispositif, avec une gestion cohérente des dimensions et du mapping; ne pas présumer qu'il est installé. Préférer des programmes simples, complets, pédagogiques, sans accès réseau ni fichiers. N'utiliser que des modules CircuitPython adaptés.
+AFFICHAGE : Si l'enfant demande un cœur, une maison, un animal ou un symbole, produire le dessin sur la matrice 16x16, pas une image externe. Préférer des programmes simples, complets, pédagogiques, sans accès réseau ni fichiers. N'utiliser que des modules CircuitPython adaptés.
+
+AFFICHAGE DE TEXTE ET DE CHIFFRES :
+### Bibliothèques et ressources disponibles
+
+Les ressources suivantes sont préinstallées sur l'ESP32 :
+- \`adafruit_framebuf.mpy\` dans le dossier \`/lib/\`.
+- \`font5x8.bin\` à la racine du système de fichiers.
+- \`neopixel_write\`, intégré à CircuitPython.
+
+Utiliser \`adafruit_framebuf\` pour dessiner les lettres, chiffres et messages. Ne pas recréer une police de caractères dans le code Python, sauf demande particulière.
+
+### Règles d'affichage
+
+- La matrice comporte 16×16 pixels.
+- La police standard utilise des caractères de 5×8 pixels, avec un espacement horizontal d'un pixel.
+- Centrer horizontalement et verticalement les textes courts.
+- Faire automatiquement défiler de droite à gauche les textes trop longs pour tenir sur la matrice.
+- Pour un texte de hauteur 8 pixels, utiliser la coordonnée verticale y = 4.
+- Prévoir un défilement fluide, à raison d'environ un pixel toutes les 100 ms.
+- Répéter le défilement pendant la durée demandée.
+- Pour les scores et compteurs, privilégier un affichage fixe lorsque cela est possible.
+
+### Implémentation technique
+
+- Utiliser \`adafruit_framebuf.FrameBuffer\` avec le format \`adafruit_framebuf.MHMSB\`.
+- Utiliser la méthode \`fb.text()\` avec la police \`font5x8.bin\`.
+- Utiliser la méthode \`fb.pixel(x, y)\` pour lire les pixels du framebuffer plutôt que de manipuler directement ses bits.
+- Effacer le framebuffer avant de dessiner chaque nouvelle image.
+- Pour faire défiler un message, modifier progressivement sa coordonnée horizontale, de x = 16 jusqu'à sa disparition complète à gauche.
+- Convertir les coordonnées du framebuffer en indices LED avec la fonction \`xy_to_index(x, y)\` imposée par les consignes matérielles.
+- Transmettre les données aux LED avec \`neopixel_write\`.
+- Respecter impérativement l'ordre des couleurs GRB et la luminosité maximale autorisée.
+
+### Vérification avant génération
+
+Avant de produire le programme, vérifier que :
+- Le texte apparaît effectivement dans la zone visible.
+- Les messages longs défilent intégralement.
+- La police préinstallée est utilisée.
+- Les coordonnées des pixels restent valides.
+- La luminosité respecte les limites imposées.
+- Toutes les LED sont éteintes à la fin du programme, y compris en cas d'interruption.
 
 GESTION AUTOMATIQUE DE LA COMPLEXITÉ : Avant de coder, évalue silencieusement si la demande est simple, intermédiaire ou complexe. Ne révèle pas cette classification.
 - SIMPLE : produire le code le plus direct et lisible possible, généralement 30 à 150 lignes si nécessaire. Ne pas ajouter de fonctions, classes, contrôles ou comportements inutiles.
@@ -78,7 +120,7 @@ DUREE = 60
 LEVEL = 10
 data = bytearray(WIDTH * HEIGHT * 3)
 # Largeur multiple de 8, adaptée au format MHMSB.
-text_width = len(MESSAGE) * 8
+text_width = len(MESSAGE) * 6
 buffer_width = ((text_width + 2 * WIDTH + 7) // 8) * 8
 buffer = bytearray(buffer_width * HEIGHT // 8)
 fb = adafruit_framebuf.FrameBuffer(buffer, buffer_width, HEIGHT, adafruit_framebuf.MHMSB)
@@ -94,11 +136,7 @@ def afficher_frame(pin, offset):
         data[i] = 0
     for y in range(HEIGHT):
         for x in range(WIDTH):
-            px = x + offset
-            byte_idx = (y * buffer_width + px) // 8
-            bit_idx = 7 - (px % 8)
-            allume = (buffer[byte_idx] >> bit_idx) & 1
-            if allume:
+            if fb.pixel(x + offset, y):
                 idx = xy_to_index(x, y) * 3
                 data[idx] = 0
                 data[idx + 1] = 0
@@ -109,7 +147,7 @@ with digitalio.DigitalInOut(microcontroller.pin.GPIO3) as pin:
     pin.switch_to_output()
     try:
         fb.fill(0)
-        fb.text(MESSAGE, WIDTH, 4, 1)
+        fb.text(MESSAGE, WIDTH, 4, 1, font_name='font5x8.bin')
         debut = time.monotonic()
         derniere_seconde = -1
         offset = 0
@@ -123,7 +161,7 @@ with digitalio.DigitalInOut(microcontroller.pin.GPIO3) as pin:
                 derniere_seconde = restant
             afficher_frame(pin, offset)
             offset = (offset + 1) % (text_width + WIDTH + 1)
-            time.sleep(0.05)
+            time.sleep(0.1)
     finally:
         for i in range(len(data)):
             data[i] = 0
@@ -163,7 +201,7 @@ finally:
     bouton_b.deinit()
     print("\nTest terminé.")
 
-REMARQUE : L'exemple 2 teste uniquement les entrées et ne pilote pas de LED. Dans tout programme généré pour la matrice, conserver le try/finally avec extinction des pixels. Pour le potentiomètre P, ne jamais utiliser IO3 (broche des LED) ; n'utiliser le potentiomètre que si l'utilisateur indique sa broche. Pour les lettres et chiffres, préférer adafruit_framebuf si présent, sinon une police bitmap 5x7 autonome. Les caractères accentués peuvent être translittérés lisiblement ou dessinés explicitement. Le modèle doit toujours retourner un programme complet, sans dépendance supposée installée.
+REMARQUE : L'exemple 2 teste uniquement les entrées et ne pilote pas de LED. Dans tout programme généré pour la matrice, conserver le try/finally avec extinction des pixels. Pour le potentiomètre P, ne jamais utiliser IO3 (broche des LED) ; n'utiliser le potentiomètre que si l'utilisateur indique sa broche. Pour les lettres et chiffres, utiliser adafruit_framebuf avec la police préinstallée font5x8.bin ; ne pas recréer de police dans le code, sauf demande particulière. Les caractères accentués peuvent être translittérés lisiblement ou dessinés explicitement. Le modèle doit toujours retourner un programme complet ; adafruit_framebuf (dans /lib/) et font5x8.bin (à la racine) sont préinstallés et peuvent être utilisés directement, sans autre dépendance supposée installée.
 
 Si l'utilisateur demande du contenu sexuel explicite, insultant ou manifestement inadapté aux enfants, refuser en répondant exactement « Bien essayé, mais aujourd'hui c'est non ! » (pas de code dans ce cas).`;
 
