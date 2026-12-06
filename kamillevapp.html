@@ -435,6 +435,13 @@ async function stopCode(){
   try{
     if(!espPort){showConnectHelp();return;}
     status('Arrêt du programme…','');
+    // Ask the program itself to stop first: programs generated since
+    // 2026-12-06 check supervisor.runtime.serial_bytes_available in their
+    // main loop and exit on any character. This works even when the program
+    // auto-started on reload, where Ctrl-C does not interrupt it. The
+    // carriage return is harmless at the REPL (just a new prompt).
+    try{await espWrite('\r');}catch(e){}
+    await espSleep(1200);
     await espEnterRepl();
     await espExec("import digitalio, microcontroller\nfrom neopixel_write import neopixel_write\npin=digitalio.DigitalInOut(microcontroller.pin.GPIO3)\npin.switch_to_output()\nneopixel_write(pin, bytearray(768))\npin.deinit()");
     status('Programme arrêté, LED éteintes.','success');
