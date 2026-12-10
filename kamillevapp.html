@@ -262,6 +262,8 @@ async function espOpen(port){
     }catch(err){}
     finally{if(e===espEpoch){await espClose();status('ESP32 débranché.','error');}}
   })();
+  // Load code.py into the editor on connect, so the code shows as soon as the board is plugged in.
+  loadCodeFromBoard();
 }
 async function connectEsp(){
   if(!('serial' in navigator)){status('❌ USB non supporté par ce navigateur — utilisez Chrome ou Edge.','error');return false;}
