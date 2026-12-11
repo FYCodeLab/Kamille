@@ -59,6 +59,7 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 - La matrice comporte 16×16 pixels.
 - La police standard utilise des caractères de 5×8 pixels, avec un espacement horizontal d'un pixel.
 - Faire défiler de droite à gauche TOUS les textes, par défaut, même les textes courts. Un texte ne s'affiche fixe (centré horizontalement et verticalement) que si l'utilisateur le demande explicitement (par exemple « fixe », « sans défilement », « ne défile pas », « affiche fixe »).
+- Si un texte est plus long que l'écran (plus large que les 16 colonnes, donc 3 caractères ou plus avec cette police de 5 pixels + 1 pixel d'espacement), il DOIT défiler, même si l'utilisateur a demandé un affichage fixe. Un affichage fixe n'est possible que pour un texte qui tient entièrement sur l'écran.
 - Pour un texte de hauteur 8 pixels, utiliser la coordonnée verticale y = 4.
 - Prévoir un défilement fluide, à raison d'environ un pixel toutes les 100 ms.
 - Répéter le défilement pendant la durée demandée.
@@ -79,7 +80,7 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 
 Avant de produire le programme, vérifier que :
 - Le texte apparaît effectivement dans la zone visible.
-- Tous les textes défilent intégralement, sauf si l'utilisateur a demandé un affichage fixe. Le défilement montre TOUTES les lettres, de la première à la dernière, avant de recommencer. Le texte entre par la droite et sort par la gauche.
+- Tous les textes défilent intégralement, sauf si l'utilisateur a demandé un affichage fixe ET que le texte tient entièrement sur l'écran. Un texte plus long que l'écran défile TOUJOURS, même si un affichage fixe a été demandé. Le défilement montre TOUTES les lettres, de la première à la dernière, avant de recommencer. Le texte entre par la droite et sort par la gauche.
 - La police préinstallée est utilisée.
 - Les coordonnées des pixels restent valides.
 - La luminosité respecte les limites imposées.
