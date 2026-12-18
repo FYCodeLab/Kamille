@@ -11,13 +11,15 @@ Live versions on GitHub Pages: https://fycodelab.github.io/Kamille/ (currently v
 
 ## Hardware
 
+![ESP32-C3 SuperMini wiring: 16x16 LED matrix on GPIO3, button A on GPIO0, button B on GPIO4](assets/wiring-diagram.png)
+
 Fixed, never changed by the AI:
 
 - ESP32-C3 SuperMini, CircuitPython
-- WS2812B NeoPixel matrix, 16x16 (256 pixels), on `board.IO7`, `brightness=0.05` maximum
-- Button A on `board.IO1`, button B on `board.IO2`, potentiometer P on `board.IO3`
-- A = left, B = right, A+B together = third action (never a long press)
-- Programs last 10 to 60 seconds, then turn all LEDs off (`try/finally`)
+- WS2812B LED matrix, 16x16 (256 LEDs), data (DIN) on GPIO3, powered from the 5V pin, level 10 (never above 15 per channel)
+- Button A (left) on GPIO0, button B (right) on GPIO4; A+B together = third action, only if needed. No potentiometer.
+- Programs last 60 seconds (interactive programs: 60 seconds after the last button press), then turn all LEDs off (`try/finally`)
+- Never use GPIO6: it is the flash clock, it crashes the board (see Notes below)
 
 ## How it works
 
@@ -32,7 +34,7 @@ Child's idea (French, max 2000 chars)
 
 The LLM gets exactly two messages, and no memory. Every Generate is fresh:
 
-1. **System message** — a fixed French system prompt, about 15,500 characters, held server-side in `netlify/functions/chat.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 10–60 second timer with extinction, the button rules, and a child-safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
+1. **System message** — a fixed French system prompt, about 15,500 characters, held server-side in `netlify/functions/chat.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, and a child-safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
 2. **User message** — the child's typed prompt, verbatim, trimmed, max 2000 characters. Nothing else is sent: no previous prompts, no code from the editor, no image, no password, no name.
 
 Settings: model chosen in the dropdown (default `openai/gpt-4.1-mini`, 6 allowed models only), `temperature: 0.2`, `max_completion_tokens` 2,000 simple / 4,000 intermediate / 8,000 complex, decided by keywords in the prompt.
@@ -89,6 +91,7 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 | `assets/pip-padlock.webp` | Pip guarding a golden padlock (password page) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon made from Pip |
 | `assets/esp.png` | Wiring diagram shown on the app |
+| `assets/wiring-diagram.png` | Full wiring diagram, Hardware section of this README |
 | `llmcompare.htm` | One page sending the same prompt to 6 LLMs, cheapest first, with token count and price |
 | `kamillev1.html` … `kamillev13.html` | Version files, kept, never replaced (no v11) |
 
@@ -108,3 +111,34 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 - v1: https://fycodelab.github.io/Kamille/kamillev1.html — GPT-4o mini
 
 Note: index.html is NOT updated with new versions anymore — it stays on v3. (No v11 was published — v12 follows v10.)
+
+## Notes from experience
+
+Lessons from building and using Kamille, kept here so they are not learned twice.
+
+### Wiring and hardware
+
+- GPIO6 is the flash clock. Never use it as a button: it crashes the board and the REPL stops answering. That is what caused the send error below.
+- GPIO9 is the boot pin, not GPIO0. Holding button A at reset is harmless.
+- LED level is 10, never above 15 per channel. The matrix is powered from the ESP32's 5V pin, so keep the brightness low and the current limited.
+
+### When the board won't answer
+
+- « Préparation de l'ESP32 — Pas de réponse attendue: ">>> " » means the board is not at the REPL: a program is running, or it crashed. Press Stop, wait for the LEDs to go off, then Send.
+- Safe mode: press Reset, then Reset again about 1 second later (a slow double-click). The yellow LED blinks 3 times and `code.py` does not run. Send a new program, then Reset once to exit.
+- After plug-in, Ctrl-C is ignored while `code.py` runs. Stop works because generated programs listen for the stop signal (`supervisor.runtime.serial_bytes_available`). Old programs without that check cannot be stopped until their 60 seconds end.
+
+### Generated programs
+
+- 60 seconds always. Interactive programs count 60 seconds after the last button press, so a game in progress is never cut off.
+- Buttons only if asked or essential. An animation never gets buttons.
+- All text scrolls right to left by default. Text wider than 16 columns (3 characters or more) always scrolls, even if « fixe » is asked. Width = characters × 6 − 1, so PAUL is 23 pixels and SUZANNE is 41. A wide framebuffer does not make a long text fit: the screen is still 16 columns, and centring a long text with a negative `x_start` cuts its beginning off.
+- The screen is rotated 90° clockwise; the `xy_to_index` mapping corrects it. Old programs need regenerating to get the fix.
+
+### App behaviour
+
+- Plug in: `code.py` loads into the editor and the program stays stopped. Press Play to run it.
+- Code cannot be edited while a program runs. Stop first; editing is only possible when the screen is off.
+- After an app update, hard refresh (Ctrl+F5) or the browser shows the old page.
+- The password is uppercase letters only, shown in clear for children. The ntfy ping is on unlock only, never on Generate.
+
