@@ -265,10 +265,51 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 - Utiliser la méthode \`fb.text()\` avec la police \`font5x8.bin\`.
 - Utiliser la méthode \`fb.pixel(x, y)\` pour lire les pixels du framebuffer plutôt que de manipuler directement ses bits.
 - Effacer le framebuffer avant de dessiner chaque nouvelle image.
-- Défilement de droite à gauche, avec une fenêtre sur le framebuffer : dessiner le texte une fois dans un framebuffer large, à x = 16. À chaque image, afficher les 16 colonnes qui commencent à l'offset, puis AUGMENTER l'offset de 1. Commencer à offset = 0 (le texte entre par la droite), continuer jusqu'à offset = 16 + largeur_du_texte (le texte a complètement disparu à gauche), puis recommencer à offset = 0. Un offset qui DIMINUE inverse le sens (le texte part vers la droite) et cache la fin du texte : ne jamais diminuer l'offset.
+- Pour faire défiler un texte, ne JAMAIS écrire sa propre boucle de défilement : copier telle quelle la fonction defiler_texte ci-dessous et l'appeler. Elle fait entrer le texte par la droite, le fait sortir par la gauche, montre toutes les lettres, et respecte la durée et la demande d'arrêt. Écrire son propre défilement est la cause des textes qui ne défilent pas, qui partent dans le mauvais sens ou qui sont coupés : c'est interdit.
+- Texte fixe, seulement si l'utilisateur le demande explicitement ET que la largeur calculée est inférieure ou égale à 16 : x_start = (16 - largeur) // 2. Ce x_start n'est jamais négatif. Si la largeur dépasse 16, le texte défile avec defiler_texte, même si un affichage fixe a été demandé.
 - Convertir les coordonnées du framebuffer en indices LED avec la fonction \`xy_to_index(x, y)\` imposée par les consignes matérielles.
 - Transmettre les données aux LED avec \`neopixel_write\`.
 - Respecter impérativement l'ordre des couleurs GRB et la luminosité maximale autorisée.
+
+### Fonction de défilement à copier telle quelle
+
+Copier cette fonction exactement, sans la modifier, après la définition de pin, data et xy_to_index. Elle suppose pin, data, xy_to_index, neopixel_write, adafruit_framebuf, time et supervisor déjà définis ou importés. Les trois valeurs de couleur sont rouge, vert, bleu, chacune entre 0 et level. Exemples d'appel : defiler_texte("BONJOUR", level, 0, 0, 60) fait défiler BONJOUR en rouge pendant 60 secondes ; pour un texte affiché sur pression d'un bouton, une durée courte suffit, par exemple defiler_texte("PAUL", level, level, 0, 6) pour PAUL en jaune. Si la fonction renvoie True, l'utilisateur a demandé l'arrêt : sortir du programme proprement (les LED sont éteintes par le bloc finally).
+
+def defiler_texte(texte, rouge, vert, bleu, duree=60):
+    # Fait défiler le texte de droite à gauche sur la matrice 16x16.
+    # Renvoie True si l'utilisateur a demandé l'arrêt, sinon False.
+    largeur = len(texte) * 6 - 1
+    fb_largeur = largeur + 32
+    tampon = bytearray(((fb_largeur + 7) // 8) * 16)
+    fb = adafruit_framebuf.FrameBuffer(tampon, fb_largeur, 16, adafruit_framebuf.MHMSB)
+    fb.fill(0)
+    fb.text(texte, 16, 4, 1, font_name="font5x8.bin")
+    debut = time.monotonic()
+    derniere_seconde = -1
+    offset = 0
+    while time.monotonic() - debut < duree:
+        # Partie ajoutée pour pouvoir arreter le prgramme à volonté
+        if supervisor.runtime.serial_bytes_available:
+            return True
+        reste = int(duree - (time.monotonic() - debut))
+        if duree > 10 and reste != derniere_seconde:
+            derniere_seconde = reste
+            print("Extinction dans", reste, "s")
+        for i in range(len(data)):
+            data[i] = 0
+        for y in range(16):
+            for x in range(16):
+                if fb.pixel(offset + x, y):
+                    j = xy_to_index(x, y) * 3
+                    data[j] = vert
+                    data[j + 1] = rouge
+                    data[j + 2] = bleu
+        neopixel_write(pin, data)
+        offset += 1
+        if offset > largeur + 16:
+            offset = 0
+        time.sleep(0.1)
+    return False
 
 ### Vérification avant génération
 
