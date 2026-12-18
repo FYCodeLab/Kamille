@@ -1,6 +1,6 @@
 # Kamille
 
-🇫🇷 [Lire ce README en français](README.fr.md)
+[![Lire en français](https://img.shields.io/badge/%F0%9F%87%AB%F0%9F%87%B7_Lire_en_fran%C3%A7ais-0055A4?style=for-the-badge)](README.fr.md)
 
 Kamille Code LED — a coding website for users. A user describes an idea in French, an AI writes a CircuitPython program for a 16x16 LED matrix, and the user copies the code to an ESP32-C3 SuperMini.
 
