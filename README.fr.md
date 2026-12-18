@@ -6,6 +6,18 @@ Kamille Code LED — un site de programmation pour les utilisateurs. L'utilisate
 
 Application en ligne : **https://codekamille.netlify.app/** (protégée par mot de passe, voir ci-dessous)
 
+## Mode d'emploi
+
+![L'application Kamille](assets/app-screenshot.png)
+
+Ouvrez l'application en ligne et déverrouillez-la avec le mot de passe magique, puis :
+
+1. Branchez l'ESP32-C3 à l'ordinateur avec un câble USB, puis cliquez sur le bouton de connexion en haut à droite (« ESP32-C3 · GPIO3 · non connecté »), choisissez « USB/JTAG » dans la fenêtre USB du navigateur, et cliquez sur « Connecter ». La pastille devient rouge quand la carte est connectée. (Chrome, Edge ou Opera uniquement.)
+2. Écrivez votre idée dans la zone à gauche (« Dis à l'IA ce que tu veux créer »), par exemple « Dessine un cœur rouge qui bat trois fois, puis s'éteint. »
+3. Cliquez sur « Générer le code ». Le programme Python apparaît dans l'éditeur à droite ; vous pouvez le lire et le modifier.
+4. Cliquez sur « Envoyer sur l'ESP32 » pour envoyer le programme sur la carte. Il démarre aussitôt sur la matrice LED.
+5. Appuyez sur Play pour le relancer, sur Stop pour l'arrêter et éteindre les LED. Pendant qu'un programme tourne, le code ne peut pas être modifié ; arrêtez-le d'abord.
+
 ## Matériel
 
 ![Câblage ESP32-C3 SuperMini : matrice LED 16x16 sur GPIO3, bouton A sur GPIO0, bouton B sur GPIO4](assets/wiring-diagram.png)
@@ -91,6 +103,7 @@ L'application s'ouvre sur un écran de verrouillage plein écran : **« Mot de p
 | `README.md` | Ce README en anglais |
 | `assets/esp.png` | Schéma de câblage affiché dans l'application |
 | `assets/wiring-diagram.png` | Schéma de câblage complet, section Matériel de ce README |
+| `assets/app-screenshot.png` | Capture d'écran de l'application, section Mode d'emploi de ce README |
 | `assets/pip.webp`, `assets/pip-padlock.webp` | Images de la mascotte (en-tête, page de mot de passe) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / icône de l'application |
 | `llmcompare.htm` | Une page qui envoie le même prompt à 6 modèles, du moins cher au plus cher, avec nombre de tokens et prix |

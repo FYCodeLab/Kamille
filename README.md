@@ -6,6 +6,18 @@ Kamille Code LED — a coding website for users. A user describes an idea in Fre
 
 Live app: **https://codekamille.netlify.app/** (password protected, see below)
 
+## How to use
+
+![The Kamille app](assets/app-screenshot.png)
+
+Open the live app and unlock it with the magic password, then:
+
+1. Plug the ESP32-C3 into the computer with a USB cable, then click the connection button at the top right (« ESP32-C3 · GPIO3 · non connecté »), choose « USB/JTAG » in the browser's USB window, and click « Connecter ». The pill turns red when the board is connected. (Chrome, Edge or Opera only.)
+2. Write your idea in the box on the left (« Dis à l'IA ce que tu veux créer »), for example « Dessine un cœur rouge qui bat trois fois, puis s'éteint. »
+3. Click « Générer le code ». The Python program appears in the editor on the right; you can read it and change it.
+4. Click « Envoyer sur l'ESP32 » to send the program to the board. It starts running on the LED matrix straight away.
+5. Press Play to run it again, Stop to stop it and turn the LEDs off. While a program runs, the code cannot be edited; stop it first.
+
 ## Hardware
 
 ![ESP32-C3 SuperMini wiring: 16x16 LED matrix on GPIO3, button A on GPIO0, button B on GPIO4](assets/wiring-diagram.png)
@@ -91,6 +103,7 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 | `README.fr.md` | This README in French |
 | `assets/esp.png` | Wiring diagram shown on the app |
 | `assets/wiring-diagram.png` | Full wiring diagram, Hardware section of this README |
+| `assets/app-screenshot.png` | Screenshot of the app, How to use section of this README |
 | `assets/pip.webp`, `assets/pip-padlock.webp` | Mascot images (header, password page) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon |
 | `llmcompare.htm` | One page sending the same prompt to 6 LLMs, cheapest first, with token count and price |
