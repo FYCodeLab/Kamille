@@ -1,19 +1,14 @@
 # Kamille
 
-![Pip, the beaver mascot of Kamille](assets/pip.webp)
+🇫🇷 [Lire ce README en français](README.fr.md)
 
-**Pip** is the beaver mascot of Kamille. He holds a red LED on the site, and he guards the padlock on the password page (`assets/pip-padlock.webp`).
-
-Kamille Code LED — a coding website for children. A child describes an idea in French, an AI writes a CircuitPython program for a 16x16 LED matrix, and the child copies the code to an ESP32-C3 SuperMini.
+Kamille Code LED — a coding website for users. A user describes an idea in French, an AI writes a CircuitPython program for a 16x16 LED matrix, and the user copies the code to an ESP32-C3 SuperMini.
 
 Live app: **https://codekamille.netlify.app/** (password protected, see below)
-Live versions on GitHub Pages: https://fycodelab.github.io/Kamille/ (currently v3 — `index.html` is frozen, see below)
 
 ## Hardware
 
 ![ESP32-C3 SuperMini wiring: 16x16 LED matrix on GPIO3, button A on GPIO0, button B on GPIO4](assets/wiring-diagram.png)
-
-Fixed, never changed by the AI:
 
 - ESP32-C3 SuperMini, CircuitPython
 - WS2812B LED matrix, 16x16 (256 LEDs), data (DIN) on GPIO3, powered from the 5V pin, level 10 (never above 15 per channel)
@@ -24,7 +19,7 @@ Fixed, never changed by the AI:
 ## How it works
 
 ```
-Child's idea (French, max 2000 chars)
+User's idea (French, max 2000 chars)
   → kamillevapp.html  (no key in the page)
   → POST /.netlify/functions/chat  {prompt, model, password}
   → netlify/functions/chat.js  (checks the password, adds the system prompt)
@@ -34,10 +29,17 @@ Child's idea (French, max 2000 chars)
 
 The LLM gets exactly two messages, and no memory. Every Generate is fresh:
 
-1. **System message** — a fixed French system prompt, about 15,500 characters, held server-side in `netlify/functions/chat.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, and a child-safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
-2. **User message** — the child's typed prompt, verbatim, trimmed, max 2000 characters. Nothing else is sent: no previous prompts, no code from the editor, no image, no password, no name.
+1. **System message** — a fixed French system prompt, about 15,500 characters, held server-side in `netlify/functions/chat.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, and a safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
+2. **User message** — the user's typed prompt, verbatim, trimmed, max 2000 characters. Nothing else is sent: no previous prompts, no code from the editor, no image, no password, no name.
 
-Settings: model chosen in the dropdown (default `openai/gpt-4.1-mini`, 6 allowed models only), `temperature: 0.2`, `max_completion_tokens` 2,000 simple / 4,000 intermediate / 8,000 complex, decided by keywords in the prompt.
+Settings: `temperature: 0.2`, `max_completion_tokens` 2,000 simple / 4,000 intermediate / 8,000 complex, decided by keywords in the prompt. The user chooses the model in a dropdown; only these 6 models are allowed:
+
+- `openai/gpt-4.1-mini` (default)
+- `mistralai/mistral-small-3.2-24b-instruct`
+- `mistralai/codestral-2508`
+- `qwen/qwen3-coder-flash`
+- `anthropic/claude-haiku-4.5`
+- `anthropic/claude-sonnet-4.5`
 
 ## The app file: `kamillevapp.html`
 
@@ -45,9 +47,8 @@ The stable app file, a copy of v13, **not** a numbered version. It is the file t
 
 - No OpenRouter key field, no key in the code, no direct call to OpenRouter.
 - Calls only `/.netlify/functions/chat`.
-- Pip in the header (`assets/pip.webp`), favicon made from Pip (`assets/favicon.ico`, `assets/pip-icon.png`).
 
-On GitHub Pages the same file also appears, but Generate fails there: GitHub Pages has no server function, so the app only works on Netlify.
+The archived versions (v1–v13, see below) and this file also appear on GitHub Pages, but Generate does not work there: the OpenRouter key is hidden in Netlify, server-side in the function, and GitHub Pages has no server function. The app only works on Netlify.
 
 ## The server function: `netlify/functions/chat.js`
 
@@ -55,7 +56,7 @@ A Netlify Function (Node.js) that is the only place that talks to OpenRouter.
 
 - Key only from the Netlify environment variable `OPENROUTER_API_KEY`. Never in the file, never in the HTML, never in the repo.
 - System prompt held server-side.
-- Allowed models only: `mistralai/mistral-small-3.2-24b-instruct`, `mistralai/codestral-2508`, `qwen/qwen3-coder-flash`, `openai/gpt-4.1-mini` (default), `anthropic/claude-haiku-4.5`, `anthropic/claude-sonnet-4.5`.
+- Allowed models only: the 6 listed above.
 - Prompt max 2000 characters.
 - Returns `{content, usage, model, level, finish_reason}`.
 
@@ -63,7 +64,7 @@ A Netlify Function (Node.js) that is the only place that talks to OpenRouter.
 
 ## Password lock
 
-The app opens with a full-screen lock: **« Mot de passe magique »**, with Pip guarding a golden padlock.
+The app opens with a full-screen lock: **« Mot de passe magique »**.
 
 - The password lives only as the Netlify environment variable `KAMILLE_PASSWORD`. Never in the code or the repo.
 - Uppercase letters only (A–Z). Anything typed is turned to uppercase, anything that is not A–Z is stripped out. The server compares in uppercase.
@@ -87,15 +88,17 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 | `kamillevapp.html` | The live app (lock + prompt + code editor) |
 | `netlify/functions/chat.js` | Server proxy to OpenRouter, password check, ntfy notify |
 | `netlify.toml` | Netlify build, functions, root rewrite |
-| `assets/pip.webp` | Pip, the beaver mascot |
-| `assets/pip-padlock.webp` | Pip guarding a golden padlock (password page) |
-| `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon made from Pip |
+| `README.fr.md` | This README in French |
 | `assets/esp.png` | Wiring diagram shown on the app |
 | `assets/wiring-diagram.png` | Full wiring diagram, Hardware section of this README |
+| `assets/pip.webp`, `assets/pip-padlock.webp` | Mascot images (header, password page) |
+| `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon |
 | `llmcompare.htm` | One page sending the same prompt to 6 LLMs, cheapest first, with token count and price |
-| `kamillev1.html` … `kamillev13.html` | Version files, kept, never replaced (no v11) |
+| `kamillev1.html` … `kamillev13.html` | Archived versions, kept, never replaced (no v11) |
 
-## Versions (kept, never replaced)
+## Versions 1–13 (archives)
+
+Versions 1 to 13 are archives, kept as they were and never replaced. They no longer generate code: the OpenRouter key is hidden in Netlify, so only the live app on Netlify works. No v11 was published (v12 follows v10), and `index.html` stays frozen on v3.
 
 - v13: https://fycodelab.github.io/Kamille/kamillev13.html — system prompt: button ergonomics — A+B combo (not long press) for a third action, A+B absolute priority, 50–80 ms detection window, debounce, symmetric repeat
 - v12: https://fycodelab.github.io/Kamille/kamillev12.html — system prompt: "Priorité absolue — fonctionnalités essentielles et jouabilité" (Tetris test: rotation is essential) + validated reference programs (scrolling text, adafruit_framebuf)
@@ -109,8 +112,6 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 - v3: https://fycodelab.github.io/Kamille/kamillev3.html — model dropdown (nano / mini / GPT-5 mini / GPT-4.1), collapsible Config panel, token/cost counter for all 4 models
 - v2: https://fycodelab.github.io/Kamille/kamillev2.html — GPT-4.1 mini, token/cost counter
 - v1: https://fycodelab.github.io/Kamille/kamillev1.html — GPT-4o mini
-
-Note: index.html is NOT updated with new versions anymore — it stays on v3. (No v11 was published — v12 follows v10.)
 
 ## Notes from experience
 
@@ -140,5 +141,4 @@ Lessons from building and using Kamille, kept here so they are not learned twice
 - Plug in: `code.py` loads into the editor and the program stays stopped. Press Play to run it.
 - Code cannot be edited while a program runs. Stop first; editing is only possible when the screen is off.
 - After an app update, hard refresh (Ctrl+F5) or the browser shows the old page.
-- The password is uppercase letters only, shown in clear for children. The ntfy ping is on unlock only, never on Generate.
-
+- The password is uppercase letters only, shown in clear for users. The ntfy ping is on unlock only, never on Generate.
