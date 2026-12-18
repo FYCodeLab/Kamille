@@ -478,9 +478,13 @@ function json(statusCode, body) {
 }
 
 // Lazy require: if the Blobs package were missing, unlock (which never
-// touches storage) would keep working.
-function jobsStore() {
-  return require("@netlify/blobs").getStore("kamille-jobs");
+// touches storage) would keep working. connectLambda is required because
+// these are Lambda-compatibility functions: the Blobs context (site, token)
+// arrives in the event and must be wired up before getStore.
+function jobsStore(event) {
+  const blobs = require("@netlify/blobs");
+  if (event) blobs.connectLambda(event);
+  return blobs.getStore("kamille-jobs");
 }
 
 function complexityBudget(prompt) {
@@ -504,7 +508,7 @@ exports.handler = async (event) => {
   const jobId = typeof input.jobId === "string" ? input.jobId : "";
   const finish = async (result) => {
     if (!jobId) return;
-    try { await jobsStore().setJSON(jobId, result); } catch (_) {}
+    try { await jobsStore(event).setJSON(jobId, result); } catch (_) {}
   };
   try {
     const check = checkPassword(input.password);

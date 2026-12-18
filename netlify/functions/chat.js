@@ -33,9 +33,13 @@ function json(statusCode, body) {
 }
 
 // Lazy require: if the Blobs package were missing, unlock (which never
-// touches storage) would keep working.
-function jobsStore() {
-  return require("@netlify/blobs").getStore("kamille-jobs");
+// touches storage) would keep working. connectLambda is required because
+// these are Lambda-compatibility functions: the Blobs context (site, token)
+// arrives in the event and must be wired up before getStore.
+function jobsStore(event) {
+  const blobs = require("@netlify/blobs");
+  if (event) blobs.connectLambda(event);
+  return blobs.getStore("kamille-jobs");
 }
 
 // ntfy: notify Frank on EVERY password attempt at unlock. Never sends the
@@ -81,9 +85,10 @@ exports.handler = async (event) => {
   const model = ALLOWED_MODELS.has(input.model) ? input.model : DEFAULT_MODEL;
   const jobId = require("crypto").randomUUID();
   try {
-    await jobsStore().setJSON(jobId, { status: "pending", createdAt: Date.now() });
+    await jobsStore(event).setJSON(jobId, { status: "pending", createdAt: Date.now() });
   } catch (e) {
-    return json(500, { error: "Stockage des tâches indisponible." });
+    console.error("Blobs setJSON failed:", e);
+    return json(500, { error: "Stockage des tâches indisponible. (" + (e && e.message ? e.message : e) + ")" });
   }
   const host = event.headers && (event.headers.host || event.headers.Host);
   try {
@@ -96,7 +101,7 @@ exports.handler = async (event) => {
     // A background function answers 202 as soon as the job is queued.
     if (res.status !== 202 && !res.ok) throw new Error("HTTP " + res.status);
   } catch (e) {
-    try { await jobsStore().delete(jobId); } catch (_) {}
+    try { await jobsStore(event).delete(jobId); } catch (_) {}
     return json(502, { error: "Impossible de démarrer la génération." });
   }
   return json(202, { jobId });
