@@ -488,9 +488,9 @@ function complexityBudget(prompt) {
   const complex = /tetris|teris|puzzle|plateforme|labyrinthe|jeu|game|jouable|partie|score|niveaux?|rotation|pivote|tourne.*pi[eè]ce|collision|gravité|obstacle|ennemi|serpent|snake|pong|pac.?man|casse.?briques|simulation|complexe|sophistiqu|plusieurs (?:étapes|modes|écrans|animations)|menu|interactif|interactions|boutons?.*(?:capteur)|physique|algorithme|générat(?:eur|if)|programmable|multi[- ]/i;
   const medium = /animation|défile|texte|clignot|change|bouton|déplace|rebond|aléatoire|progressiv|plusieurs|enchaîn|couleurs|vitesse|effet|transition/i;
   const clauses = (p.match(/\b(?:puis|ensuite|et aussi|après|lorsque|quand|pendant que)\b/g) || []).length;
-  if (complex.test(p) || clauses >= 3 || p.length > 550) return { level: 'complexe', tokens: 8000 };
-  if (medium.test(p) || clauses >= 1 || p.length > 160) return { level: 'intermédiaire', tokens: 4000 };
-  return { level: 'simple', tokens: 2000 };
+  if (complex.test(p) || clauses >= 3 || p.length > 550) return { level: 'complexe', tokens: 10000 };
+  if (medium.test(p) || clauses >= 1 || p.length > 160) return { level: 'intermédiaire', tokens: 6000 };
+  return { level: 'simple', tokens: 3000 };
 }
 
 // Background worker: runs up to 15 minutes, so a long generation (Tetris on

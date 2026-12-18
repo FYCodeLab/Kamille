@@ -45,7 +45,7 @@ Le modèle de langage reçoit exactement deux messages, et aucune mémoire. Chaq
 1. **Message système** — un prompt système fixe en français, environ 31 000 caractères, conservé côté serveur dans `netlify/functions/chat-background.js`, jamais dans le navigateur. Il définit le matériel fixe, le mapping en serpentin `xy_to_index`, le minuteur de 60 secondes avec extinction, les règles des boutons, dix dessins de référence, une fonction de défilement de texte prête à copier, et un refus de sécurité : les demandes inadaptées sont refusées par exactement « Bien essayé, mais aujourd'hui c'est non ! », sans code.
 2. **Message utilisateur** — le prompt tapé par l'utilisateur, tel quel, sans espaces superflus, 2000 caractères max. Rien d'autre n'est envoyé : pas de prompts précédents, pas de code de l'éditeur, pas d'image, pas de mot de passe, pas de nom.
 
-Réglages : `temperature: 0.2`, `max_completion_tokens` 2 000 simple / 4 000 intermédiaire / 8 000 complexe, décidé par des mots-clés dans le prompt. L'utilisateur choisit le modèle dans un menu déroulant ; seuls ces 6 modèles sont autorisés :
+Réglages : `temperature: 0.2`, `max_completion_tokens` 3 000 simple / 6 000 intermédiaire / 10 000 complexe, décidé par des mots-clés dans le prompt. L'utilisateur choisit le modèle dans un menu déroulant ; seuls ces 6 modèles sont autorisés :
 
 - `openai/gpt-4.1-mini` (par défaut)
 - `mistralai/mistral-small-3.2-24b-instruct`
