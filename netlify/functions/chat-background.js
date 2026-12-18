@@ -265,7 +265,8 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 - Utiliser la méthode \`fb.text()\` avec la police \`font5x8.bin\`.
 - Utiliser la méthode \`fb.pixel(x, y)\` pour lire les pixels du framebuffer plutôt que de manipuler directement ses bits.
 - Effacer le framebuffer avant de dessiner chaque nouvelle image.
-- Pour faire défiler un texte, ne JAMAIS écrire sa propre boucle de défilement : copier telle quelle la fonction defiler_texte ci-dessous et l'appeler. Elle fait entrer le texte par la droite, le fait sortir par la gauche, montre toutes les lettres, et respecte la durée et la demande d'arrêt. Écrire son propre défilement est la cause des textes qui ne défilent pas, qui partent dans le mauvais sens ou qui sont coupés : c'est interdit.
+- Pour faire défiler un texte, ne JAMAIS écrire sa propre boucle de défilement : copier telle quelle la fonction defiler_texte ci-dessous et l'appeler. Elle fait entrer le texte par la droite, le fait sortir par la gauche, montre toutes les lettres, et respecte la durée et la demande d'arrêt. Écrire son propre défilement est la cause des textes qui ne défilent pas, qui partent dans le mauvais sens ou qui sont coupés : c'est interdit. defiler_texte est bloquante et ne surveille pas les boutons : si un texte principal doit défiler pendant que les boutons doivent pouvoir réagir (texte principal plus un texte par bouton, couleur qui change à chaque passage), utiliser defiler_texte_boutons pour le texte principal, voir ci-dessous.
+- Ne jamais afficher un texte plus large que 16 pixels en fixe dans un grand framebuffer en ne copiant que les 16 premières colonnes : le texte serait coupé, on ne verrait que ses premières lettres. Un texte plus large que l'écran défile toujours, avec defiler_texte ou defiler_texte_boutons.
 - Texte fixe, seulement si l'utilisateur le demande explicitement ET que la largeur calculée est inférieure ou égale à 16 : x_start = (16 - largeur) // 2. Ce x_start n'est jamais négatif. Si la largeur dépasse 16, le texte défile avec defiler_texte, même si un affichage fixe a été demandé.
 - Convertir les coordonnées du framebuffer en indices LED avec la fonction \`xy_to_index(x, y)\` imposée par les consignes matérielles.
 - Transmettre les données aux LED avec \`neopixel_write\`.
@@ -310,6 +311,87 @@ def defiler_texte(texte, rouge, vert, bleu, duree=60):
             offset = 0
         time.sleep(0.1)
     return False
+
+### Texte principal défilant avec boutons : fonction à copier telle quelle
+
+Quand un texte principal doit défiler en continu (par exemple en changeant de couleur à chaque passage) et que les boutons A et B doivent pouvoir afficher chacun leur texte, copier aussi cette fonction exactement, sans la modifier. Elle suppose pin, data, xy_to_index, bouton_A, bouton_B, neopixel_write, adafruit_framebuf, time et supervisor déjà définis ou importés. couleurs est une liste de (rouge, vert, bleu), une couleur par passage, en boucle. Elle renvoie "A", "B" ou "AB" dès qu'un bouton est appuyé, "stop" si l'utilisateur demande l'arrêt, ou None si la durée est écoulée.
+
+def defiler_texte_boutons(texte, couleurs, duree=60):
+    # Fait défiler le texte de droite à gauche, en changeant de couleur à
+    # chaque passage (couleurs = liste de (rouge, vert, bleu)).
+    # Surveille les boutons A et B pendant le défilement.
+    # Renvoie "A", "B" ou "AB" si un bouton est appuyé, "stop" si
+    # l'utilisateur demande l'arrêt, ou None si la durée est écoulée.
+    if couleurs and isinstance(couleurs[0], int):
+        couleurs = [couleurs]
+    largeur = len(texte) * 6 - 1
+    fb_largeur = largeur + 32
+    tampon = bytearray(((fb_largeur + 7) // 8) * 16)
+    fb = adafruit_framebuf.FrameBuffer(tampon, fb_largeur, 16, adafruit_framebuf.MHMSB)
+    fb.fill(0)
+    fb.text(texte, 16, 4, 1, font_name="font5x8.bin")
+    debut = time.monotonic()
+    derniere_seconde = -1
+    offset = 0
+    couleur_index = 0
+    a_avant = not bouton_A.value
+    b_avant = not bouton_B.value
+    while time.monotonic() - debut < duree:
+        # Partie ajoutée pour pouvoir arreter le prgramme à volonté
+        if supervisor.runtime.serial_bytes_available:
+            return "stop"
+        a = not bouton_A.value
+        b = not bouton_B.value
+        if a and b and not (a_avant and b_avant):
+            return "AB"
+        if a and not a_avant:
+            return "A"
+        if b and not b_avant:
+            return "B"
+        a_avant = a
+        b_avant = b
+        reste = int(duree - (time.monotonic() - debut))
+        if duree > 10 and reste != derniere_seconde:
+            derniere_seconde = reste
+            print("Extinction dans", reste, "s")
+        rouge, vert, bleu = couleurs[couleur_index % len(couleurs)]
+        for i in range(len(data)):
+            data[i] = 0
+        for y in range(16):
+            for x in range(16):
+                if fb.pixel(offset + x, y):
+                    j = xy_to_index(x, y) * 3
+                    data[j] = vert
+                    data[j + 1] = rouge
+                    data[j + 2] = bleu
+        neopixel_write(pin, data)
+        offset += 1
+        if offset > largeur + 16:
+            offset = 0
+            couleur_index += 1
+        time.sleep(0.1)
+    return None
+
+Exemple d'utilisation (texte principal qui défile en changeant de couleur à chaque passage, un texte par bouton, puis retour au texte principal ; suppose pin, data, xy_to_index, bouton_A, bouton_B, defiler_texte et defiler_texte_boutons déjà définis, dans le bloc try) :
+
+couleurs = [(level, 0, 0), (0, level, 0), (0, 0, level),
+            (level, level, 0), (0, level, level), (level, 0, level)]
+derniere_action = time.monotonic()
+while time.monotonic() - derniere_action < 60:
+    action = defiler_texte_boutons("Bonjour Kamille", couleurs, 60)
+    if action == "stop" or action is None:
+        break
+    derniere_action = time.monotonic()
+    if action == "A":
+        if defiler_texte("Hello Paul", 0, 0, level, 8):
+            break
+    elif action == "B":
+        if defiler_texte("Hi Suzanne", level, 0, level // 2, 8):
+            break
+    # "AB" : rien de spécial, on reprend le texte principal
+    derniere_action = time.monotonic()
+
+Pour un texte affiché sur pression d'un bouton, choisir une durée qui couvre au moins un passage complet : environ (len(texte) * 6 + 16) / 10 secondes, par exemple 8 secondes pour un texte de 10 caractères. Une durée trop courte coupe le texte en plein défilement et l'écran revient au texte principal avant la fin.
 
 ### Vérification avant génération
 
