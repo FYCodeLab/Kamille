@@ -49,9 +49,13 @@ exports.handler = async (event) => {
   }
   let data;
   try {
-    data = await jobsStore(event).get(jobId, { type: "json", consistency: "strong" });
+    // No strong-consistency option: it is not available in this runtime and
+    // made every read throw. Eventual consistency is fine here, the page
+    // polls again 1.5 seconds later.
+    data = await jobsStore(event).get(jobId, { type: "json" });
   } catch (e) {
-    return json(500, { error: "Lecture du résultat impossible." });
+    console.error("Blobs get failed:", e);
+    return json(500, { error: "Lecture du résultat impossible. (" + (e && e.message ? e.message : e) + ")" });
   }
   // Missing or still pending: the worker has not finished (or the write is
   // not visible yet). The page keeps polling, with its own time limit.
