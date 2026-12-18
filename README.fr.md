@@ -34,14 +34,15 @@ Ouvrez l'application en ligne et déverrouillez-la avec le mot de passe magique,
 Idée de l'utilisateur (en français, 2000 caractères max)
   → kamillevapp.html  (aucune clé dans la page)
   → POST /.netlify/functions/chat  {prompt, model, password}
-  → netlify/functions/chat.js  (vérifie le mot de passe, ajoute le prompt système)
-  → OpenRouter  https://openrouter.ai/api/v1/chat/completions
+  → chat.js vérifie le mot de passe, crée une tâche, lance le worker en arrière-plan
+  → chat-background.js ajoute le prompt système, appelle OpenRouter, stocke le résultat
+  → la page interroge /.netlify/functions/chat-result jusqu'à ce que le code soit prêt
   → code CircuitPython renvoyé à la page, modifiable dans l'éditeur intégré
 ```
 
 Le modèle de langage reçoit exactement deux messages, et aucune mémoire. Chaque génération repart de zéro :
 
-1. **Message système** — un prompt système fixe en français, environ 15 500 caractères, conservé côté serveur dans `netlify/functions/chat.js`, jamais dans le navigateur. Il définit le matériel fixe, le mapping en serpentin `xy_to_index`, le minuteur de 60 secondes avec extinction, les règles des boutons, et un refus de sécurité : les demandes inadaptées sont refusées par exactement « Bien essayé, mais aujourd'hui c'est non ! », sans code.
+1. **Message système** — un prompt système fixe en français, environ 31 000 caractères, conservé côté serveur dans `netlify/functions/chat-background.js`, jamais dans le navigateur. Il définit le matériel fixe, le mapping en serpentin `xy_to_index`, le minuteur de 60 secondes avec extinction, les règles des boutons, dix dessins de référence, une fonction de défilement de texte prête à copier, et un refus de sécurité : les demandes inadaptées sont refusées par exactement « Bien essayé, mais aujourd'hui c'est non ! », sans code.
 2. **Message utilisateur** — le prompt tapé par l'utilisateur, tel quel, sans espaces superflus, 2000 caractères max. Rien d'autre n'est envoyé : pas de prompts précédents, pas de code de l'éditeur, pas d'image, pas de mot de passe, pas de nom.
 
 Réglages : `temperature: 0.2`, `max_completion_tokens` 2 000 simple / 4 000 intermédiaire / 8 000 complexe, décidé par des mots-clés dans le prompt. L'utilisateur choisit le modèle dans un menu déroulant ; seuls ces 6 modèles sont autorisés :
@@ -58,19 +59,22 @@ Réglages : `temperature: 0.2`, `max_completion_tokens` 2 000 simple / 4 000 int
 Le fichier stable de l'application, une copie de la v13, **pas** une version numérotée. C'est le fichier que le site Netlify sert à la racine `/`.
 
 - Pas de champ pour la clé OpenRouter, pas de clé dans le code, pas d'appel direct à OpenRouter.
-- N'appelle que `/.netlify/functions/chat`.
+- N'appelle que `/.netlify/functions/chat` (démarrer une tâche) et `/.netlify/functions/chat-result` (interroger le résultat).
 
 Les versions archivées (v1 à v13, voir ci-dessous) et ce fichier apparaissent aussi sur GitHub Pages, mais la génération n'y fonctionne pas : la clé OpenRouter est cachée dans Netlify, côté serveur dans la fonction, et GitHub Pages n'a pas de fonction serveur. L'application ne fonctionne que sur Netlify.
 
-## La fonction serveur : `netlify/functions/chat.js`
+## Les fonctions serveur : `netlify/functions/`
 
-Une fonction Netlify (Node.js), seul endroit qui parle à OpenRouter.
+Trois fonctions Netlify (Node.js). La génération tourne dans une fonction en arrière-plan, car un long programme (un jeu, par exemple) prend bien plus que la limite de 10 secondes d'une fonction synchrone normale, qui échouait avant avec un simple HTTP 502.
 
-- Clé uniquement depuis la variable d'environnement Netlify `OPENROUTER_API_KEY`. Jamais dans le fichier, jamais dans le HTML, jamais dans le dépôt.
-- Prompt système conservé côté serveur.
+- `chat.js` — vérifie le mot de passe, crée une tâche dans Netlify Blobs, lance le worker, renvoie l'identifiant de la tâche. Gère aussi le déverrouillage et la notification ntfy.
+- `chat-background.js` — worker en arrière-plan (jusqu'à 15 minutes), seul endroit qui parle à OpenRouter. Vérifie le mot de passe à nouveau, ajoute le prompt système, stocke `{content, usage, model, level, finish_reason}` ou un message d'erreur dans Blobs.
+- `chat-result.js` — la page l'interroge avec l'identifiant de la tâche ; renvoie `{status: "pending"}` jusqu'à ce que le résultat soit prêt, puis le renvoie une fois et le supprime.
+
+- Clé uniquement depuis la variable d'environnement Netlify `OPENROUTER_API_KEY`. Jamais dans les fichiers, jamais dans le HTML, jamais dans le dépôt.
+- Prompt système conservé côté serveur, dans le worker.
 - Modèles autorisés uniquement : les 6 listés ci-dessus.
 - Prompt de 2000 caractères max.
-- Renvoie `{content, usage, model, level, finish_reason}`.
 
 `netlify.toml` : publie `.`, fonctions dans `netlify/functions`, la racine `/` réécrit vers `/kamillevapp.html` (statut 200).
 
@@ -80,7 +84,7 @@ L'application s'ouvre sur un écran de verrouillage plein écran : **« Mot de p
 
 - Le mot de passe n'existe que comme variable d'environnement Netlify `KAMILLE_PASSWORD`. Jamais dans le code ni dans le dépôt.
 - Lettres majuscules uniquement (A–Z). Tout ce qui est tapé est mis en majuscules, tout ce qui n'est pas A–Z est supprimé. Le serveur compare en majuscules.
-- Vérifié côté serveur dans `chat.js` avant tout appel à OpenRouter. Mot de passe incorrect = 401, aucun coût.
+- Vérifié côté serveur dans `chat.js`, et à nouveau dans le worker, avant tout appel à OpenRouter. Mot de passe incorrect = 401, aucun coût.
 - Le mot de passe n'est conservé que dans cet onglet du navigateur (`sessionStorage`). Fermez l'onglet, il se reverrouille.
 - Chaque saisie du mot de passe (déverrouillage, correct ou incorrect) envoie une notification au topic ntfy `kamille-code-0723046e` — le message indique seulement correct/incorrect, l'action et l'heure, jamais le mot de passe. La génération n'envoie aucune notification. Si ntfy est en panne, la vérification du mot de passe fonctionne quand même.
 
@@ -98,7 +102,10 @@ L'application s'ouvre sur un écran de verrouillage plein écran : **« Mot de p
 | Fichier | Ce que c'est |
 |---|---|
 | `kamillevapp.html` | L'application en ligne (verrouillage + prompt + éditeur de code) |
-| `netlify/functions/chat.js` | Proxy serveur vers OpenRouter, vérification du mot de passe, notification ntfy |
+| `netlify/functions/chat.js` | Démarre une tâche de génération, vérification du mot de passe, notification ntfy |
+| `netlify/functions/chat-background.js` | Worker en arrière-plan : prompt système, appel OpenRouter, stocke le résultat |
+| `netlify/functions/chat-result.js` | Interrogé par la page pour le résultat de la génération |
+| `package.json` | Dépendance `@netlify/blobs` pour le stockage des tâches |
 | `netlify.toml` | Build Netlify, fonctions, réécriture de la racine |
 | `README.md` | Ce README en anglais |
 | `assets/esp.png` | Schéma de câblage affiché dans l'application |

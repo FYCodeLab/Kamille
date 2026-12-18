@@ -190,13 +190,35 @@ $('generate').addEventListener('click',async()=>{
   try{
     if(!lockPassword()){showLock('Écris le mot de passe en MAJUSCULES pour ouvrir Kamille.');generating=false;$('generate').disabled=false;return;}
     $('code').value='';codeSent=false;updateSendBtn();update();$('genOverlay').classList.add('show');
-    const res=await fetch('/.netlify/functions/chat',{
+    // Generation runs in a background function (a game can take far longer
+    // than the 10-second limit of a normal function): start the job, then
+    // poll for its result while the neural animation plays.
+    const startRes=await fetch('/.netlify/functions/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({prompt,model,password:lockPassword()})
     });
-    const data=await res.json();
-    if(res.status===401){sessionStorage.removeItem('kamille_pw');showLock('🔒 Mot de passe incorrect.');}
-    if(!res.ok)throw Error(data.error||'Erreur HTTP '+res.status);
+    const startData=await startRes.json().catch(()=>({}));
+    if(startRes.status===401){sessionStorage.removeItem('kamille_pw');showLock('🔒 Mot de passe incorrect.');}
+    if(!startRes.ok)throw Error(startData.error||'Erreur HTTP '+startRes.status);
+    let data=startData;
+    if(startData.jobId){
+      const t0=Date.now();
+      while(true){
+        if(Date.now()-t0>240000)throw Error('La génération prend trop de temps. Réessayez, ou choisissez un modèle plus rapide.');
+        await new Promise(r=>setTimeout(r,1500));
+        if(Date.now()-t0>20000)status('✨ L’IA prépare le programme pour ESP32-C3… les gros programmes prennent un peu plus de temps.');
+        const pollRes=await fetch('/.netlify/functions/chat-result',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({jobId:startData.jobId,password:lockPassword()})
+        });
+        const pollData=await pollRes.json().catch(()=>({}));
+        if(pollRes.status===401){sessionStorage.removeItem('kamille_pw');showLock('🔒 Mot de passe incorrect.');throw Error('Mot de passe incorrect.');}
+        if(!pollRes.ok)throw Error(pollData.error||'Erreur HTTP '+pollRes.status);
+        if(pollData.status==='pending')continue;
+        if(pollData.status==='error')throw Error(pollData.error||'Erreur pendant la génération.');
+        data=pollData;break;
+      }
+    }
     const content=data.content;
     if(!content)throw Error('Réponse vide du modèle');
     if(data.finish_reason==='length')throw Error('Code incomplet : limite de tokens atteinte. Essayez un modèle plus puissant ou reformulez la demande sans retirer les fonctions essentielles.');

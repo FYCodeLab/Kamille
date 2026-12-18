@@ -34,14 +34,15 @@ Open the live app and unlock it with the magic password, then:
 User's idea (French, max 2000 chars)
   → kamillevapp.html  (no key in the page)
   → POST /.netlify/functions/chat  {prompt, model, password}
-  → netlify/functions/chat.js  (checks the password, adds the system prompt)
-  → OpenRouter  https://openrouter.ai/api/v1/chat/completions
+  → chat.js checks the password, creates a job, starts the background worker
+  → chat-background.js adds the system prompt, calls OpenRouter, stores the result
+  → the page polls /.netlify/functions/chat-result until the code is ready
   → CircuitPython code back to the page, editable in the built-in editor
 ```
 
 The LLM gets exactly two messages, and no memory. Every Generate is fresh:
 
-1. **System message** — a fixed French system prompt, about 15,500 characters, held server-side in `netlify/functions/chat.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, and a safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
+1. **System message** — a fixed French system prompt, about 31,000 characters, held server-side in `netlify/functions/chat-background.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, ten reference drawings, a ready-made text-scrolling function, and a safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
 2. **User message** — the user's typed prompt, verbatim, trimmed, max 2000 characters. Nothing else is sent: no previous prompts, no code from the editor, no image, no password, no name.
 
 Settings: `temperature: 0.2`, `max_completion_tokens` 2,000 simple / 4,000 intermediate / 8,000 complex, decided by keywords in the prompt. The user chooses the model in a dropdown; only these 6 models are allowed:
@@ -58,19 +59,22 @@ Settings: `temperature: 0.2`, `max_completion_tokens` 2,000 simple / 4,000 inter
 The stable app file, a copy of v13, **not** a numbered version. It is the file the Netlify site serves at `/`.
 
 - No OpenRouter key field, no key in the code, no direct call to OpenRouter.
-- Calls only `/.netlify/functions/chat`.
+- Calls only `/.netlify/functions/chat` (start a job) and `/.netlify/functions/chat-result` (poll for the result).
 
 The archived versions (v1–v13, see below) and this file also appear on GitHub Pages, but Generate does not work there: the OpenRouter key is hidden in Netlify, server-side in the function, and GitHub Pages has no server function. The app only works on Netlify.
 
-## The server function: `netlify/functions/chat.js`
+## The server functions: `netlify/functions/`
 
-A Netlify Function (Node.js) that is the only place that talks to OpenRouter.
+Three Netlify Functions (Node.js). Generation runs in a background function because a long program (a game, for example) takes far longer than the 10-second limit of a normal synchronous function, which used to fail with a bare HTTP 502.
 
-- Key only from the Netlify environment variable `OPENROUTER_API_KEY`. Never in the file, never in the HTML, never in the repo.
-- System prompt held server-side.
+- `chat.js` — checks the password, creates a job in Netlify Blobs, starts the worker, returns the job id. Also handles unlock and the ntfy notification.
+- `chat-background.js` — background worker (up to 15 minutes), the only place that talks to OpenRouter. Checks the password again, adds the system prompt, stores `{content, usage, model, level, finish_reason}` or an error message in Blobs.
+- `chat-result.js` — the page polls it with the job id; returns `{status: "pending"}` until the result is ready, then returns it once and deletes it.
+
+- Key only from the Netlify environment variable `OPENROUTER_API_KEY`. Never in the files, never in the HTML, never in the repo.
+- System prompt held server-side, in the worker.
 - Allowed models only: the 6 listed above.
 - Prompt max 2000 characters.
-- Returns `{content, usage, model, level, finish_reason}`.
 
 `netlify.toml`: publish `.`, functions `netlify/functions`, root `/` rewrites to `/kamillevapp.html` (status 200).
 
@@ -80,7 +84,7 @@ The app opens with a full-screen lock: **« Mot de passe magique »**.
 
 - The password lives only as the Netlify environment variable `KAMILLE_PASSWORD`. Never in the code or the repo.
 - Uppercase letters only (A–Z). Anything typed is turned to uppercase, anything that is not A–Z is stripped out. The server compares in uppercase.
-- Checked server-side in `chat.js` before any OpenRouter call. Wrong password = 401, no cost.
+- Checked server-side in `chat.js`, and again in the worker, before any OpenRouter call. Wrong password = 401, no cost.
 - The password is stored only in that browser tab (`sessionStorage`). Close the tab, it locks again.
 - Every password entry (unlock, correct or incorrect) sends a notification to the ntfy topic `kamille-code-0723046e` — the message says only correct/incorrect, the action and the time, never the password. Generate sends no notification. If ntfy is down, the password check still works.
 
@@ -98,7 +102,10 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 | File | What it is |
 |---|---|
 | `kamillevapp.html` | The live app (lock + prompt + code editor) |
-| `netlify/functions/chat.js` | Server proxy to OpenRouter, password check, ntfy notify |
+| `netlify/functions/chat.js` | Starts a generation job, password check, ntfy notify |
+| `netlify/functions/chat-background.js` | Background worker: system prompt, OpenRouter call, stores the result |
+| `netlify/functions/chat-result.js` | Polled by the page for the generation result |
+| `package.json` | `@netlify/blobs` dependency for the job store |
 | `netlify.toml` | Netlify build, functions, root rewrite |
 | `README.fr.md` | This README in French |
 | `assets/esp.png` | Wiring diagram shown on the app |

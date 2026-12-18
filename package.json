@@ -1,0 +1,7 @@
+{
+  "name": "kamille",
+  "private": true,
+  "dependencies": {
+    "@netlify/blobs": "latest"
+  }
+}
