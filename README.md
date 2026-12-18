@@ -6,6 +6,10 @@ Kamille Code LED is a coding website for beginners, kids, teenagers and adults c
 
 Live app: **https://codekamille.netlify.app/** (password protected, see below)
 
+![The Kamille system: the website on a laptop and the framed 16x16 LED matrix showing a red heart](assets/kamille-system.jpg)
+
+*The Kamille system: describe an idea on the website, the AI writes the CircuitPython program, and the LED matrix displays it.*
+
 ## How to use
 
 ![The Kamille app](assets/app-screenshot.png)
@@ -111,6 +115,7 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 | `assets/esp.png` | Wiring diagram shown on the app |
 | `assets/wiring-diagram.png` | Full wiring diagram, Hardware section of this README |
 | `assets/app-screenshot.png` | Screenshot of the app, How to use section of this README |
+| `assets/kamille-system.jpg` | Photo of the system (laptop and framed LED matrix), top of this README |
 | `assets/pip.webp`, `assets/pip-padlock.webp` | Mascot images (header, password page) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon |
 | `llmcompare.htm` | One page sending the same prompt to 6 LLMs, cheapest first, with token count and price |

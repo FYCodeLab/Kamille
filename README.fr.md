@@ -6,6 +6,10 @@ Kamille Code LED est un site de programmation pour les débutants, les enfants, 
 
 Application en ligne : **https://codekamille.netlify.app/** (protégée par mot de passe, voir ci-dessous)
 
+![Le système Kamille : le site sur un ordinateur portable et la matrice LED 16x16 encadrée affichant un cœur rouge](assets/kamille-system.jpg)
+
+*Le système Kamille : décrivez une idée sur le site, l'IA écrit le programme CircuitPython, et la matrice LED l'affiche.*
+
 ## Mode d'emploi
 
 ![L'application Kamille](assets/app-screenshot.png)
@@ -111,6 +115,7 @@ L'application s'ouvre sur un écran de verrouillage plein écran : **« Mot de p
 | `assets/esp.png` | Schéma de câblage affiché dans l'application |
 | `assets/wiring-diagram.png` | Schéma de câblage complet, section Matériel de ce README |
 | `assets/app-screenshot.png` | Capture d'écran de l'application, section Mode d'emploi de ce README |
+| `assets/kamille-system.jpg` | Photo du système (ordinateur portable et matrice LED encadrée), en haut de ce README |
 | `assets/pip.webp`, `assets/pip-padlock.webp` | Images de la mascotte (en-tête, page de mot de passe) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / icône de l'application |
 | `llmcompare.htm` | Une page qui envoie le même prompt à 6 modèles, du moins cher au plus cher, avec nombre de tokens et prix |
