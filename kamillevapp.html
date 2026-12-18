@@ -69,14 +69,21 @@
 
 .phone-overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 0 100%,#a98bff 0,transparent 35%),linear-gradient(130deg,#316de7,#6864e8 65%,#ad73eb)}
 .phone-overlay.show{display:flex}
-.phone-stage{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:16px;box-sizing:border-box}
-@media (orientation:portrait){.phone-stage{flex:none;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg)}}
-.phone-card{background:#fff;border-radius:26px;box-shadow:0 18px 50px rgba(20,16,80,.35);max-width:560px;width:100%;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:clamp(12px,4vmin,26px) clamp(18px,6vmin,32px) clamp(10px,3vmin,20px);text-align:center;color:#28346d}
-.pip-phone{width:clamp(54px,16vmin,110px);height:auto;margin:0 auto 4px;display:block;filter:drop-shadow(0 6px 12px rgba(40,20,90,.25))}
-.phone-card h2{margin:2px 0 8px;font-size:clamp(19px,5.5vmin,30px);line-height:1.25;color:#28346d}
-.phone-card p{margin:0 0 8px;font-size:clamp(14px,4.2vmin,18px);line-height:1.45;color:#3c4678}
-.phone-url{display:inline-block;background:#eef1ff;border:2px dashed #b9c4ff;color:#28346d;font-weight:800;font-size:clamp(15px,4.5vmin,19px);border-radius:14px;padding:8px 16px;margin:4px 0 4px}
-.phone-dismiss{display:block;margin:8px auto 0;border:0;background:none;color:#6b76b8;font-size:15px;font-weight:600;text-decoration:underline;cursor:pointer;padding:6px}
+.phone-stage{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:20px;box-sizing:border-box}
+.phone-card{background:#fff;border-radius:26px;box-shadow:0 18px 50px rgba(20,16,80,.35);max-width:420px;width:100%;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:26px 24px 20px;text-align:center;color:#28346d}
+.pip-phone{width:120px;height:auto;margin:0 auto 6px;display:block;filter:drop-shadow(0 6px 12px rgba(40,20,90,.25))}
+.phone-card h2{margin:6px 0 12px;font-size:24px;line-height:1.25;color:#28346d}
+.phone-card p{margin:0 0 12px;font-size:16px;line-height:1.45;color:#3c4678}
+.phone-url{display:inline-block;background:#eef1ff;border:2px dashed #b9c4ff;color:#28346d;font-weight:800;font-size:17px;border-radius:14px;padding:9px 16px;margin:4px 0 4px}
+.phone-dismiss{display:block;margin:12px auto 0;border:0;background:none;color:#6b76b8;font-size:15px;font-weight:600;text-decoration:underline;cursor:pointer;padding:6px}
+/* After "Voir quand même" on a phone: the whole app window is shown in
+   landscape, scaled proportionally to fit the screen. The app is laid out
+   at a fixed 1280x600 design size and scaled by --fl-scale (set in JS);
+   in portrait it is also rotated 90 degrees. */
+html.force-landscape{height:100%;overflow:hidden;background:radial-gradient(circle at 0 100%,#a98bff 0,transparent 35%),linear-gradient(130deg,#316de7,#6864e8 65%,#ad73eb)}
+body.force-landscape{position:absolute;left:50%;top:50%;width:1280px;height:600px;min-height:0;margin:0;overflow:hidden;transform:translate(-50%,-50%) scale(var(--fl-scale,1));transform-origin:center}
+@media (orientation:portrait){body.force-landscape{transform:translate(-50%,-50%) rotate(90deg) scale(var(--fl-scale,1))}}
+body.force-landscape .shell{height:600px;min-height:0;max-width:none;padding:14px 18px 14px 54px;gap:12px}
 </style></head><body><main class="shell"><header class="header"><img class="pip-header" src="assets/pip-peek.png" alt="Pip, le castor mascotte de Kamille, regardant par-dessus le cadre"><div class="brand-text"><div class="brand">✨ Kamille <b>Code LED app</b></div><div class="tag">Crée ton programme CircuitPython !</div></div><div class="header-actions"><button class="pill" id="espStatus" type="button" title="ESP32 non connecté — cliquer pour connecter par USB">⚪ ESP32-C3 · GPIO3 · non connecté</button></div></header><section class="layout"><div class="left"><section class="card prompt-card"><h2><span class="step-pill">1</span>💬 Dis à l'IA ce que tu veux créer</h2><textarea id="prompt" aria-label="Idée de programme" placeholder="Dessine un cœur rouge qui bat trois fois, puis s’éteint."></textarea><button class="generate" id="generate"><span class="step-pill s2">2</span>✨ Générer le code</button></section><section class="card montage-card" id="montageCard"><img src="assets/esp.png" alt="Montage : matrice LED 16 x 16, ESP32-C3 SuperMini, bouton A (gauche, GPIO 0) et bouton B (droite, GPIO 4)"></section></div><section class="card code-card"><div class="code-head"><h2>🐍 Ton code Python <span class="chip">modifiable</span></h2><div class="tools"><button id="copy" title="Copier">📋 Copier</button><button id="download" title="Télécharger">⬇️ .py</button></div></div><div class="editor"><div class="line-numbers" id="lineNumbers" aria-hidden="true">1</div><pre id="highlight" aria-hidden="true"></pre><textarea id="code" spellcheck="false" aria-label="Éditeur de code Python" placeholder="Ton code apparaîtra ici"></textarea><div class="gen-overlay" id="genOverlay"><div class="neural-loader" role="status" aria-label="L’IA réfléchit">
 <svg viewBox="0 0 210 145">
 <path class="connections" d="M25 42L88 20 M25 42L88 54 M25 42L88 91 M25 42L88 125 M25 72L88 20 M25 72L88 54 M25 72L88 91 M25 72L88 125 M25 102L88 20 M25 102L88 54 M25 102L88 91 M25 102L88 125 M88 20L150 40 M88 20L150 72 M88 20L150 104 M88 54L150 40 M88 54L150 72 M88 54L150 104 M88 91L150 40 M88 91L150 72 M88 91L150 104 M88 125L150 40 M88 125L150 72 M88 125L150 104 M150 40L190 72 M150 72L190 72 M150 104L190 72"/>
@@ -617,11 +624,20 @@ function isPhone(){
 }
 function updatePhoneOverlay(){
   const dismissed=sessionStorage.getItem('kamille_phone_dismissed')==='1';
-  $('phoneOverlay').classList.toggle('show',isPhone()&&!dismissed);
+  const phone=isPhone();
+  $('phoneOverlay').classList.toggle('show',phone&&!dismissed);
+  const force=phone&&dismissed;
+  document.documentElement.classList.toggle('force-landscape',force);
+  document.body.classList.toggle('force-landscape',force);
+  if(force){
+    const longSide=Math.max(window.innerWidth,window.innerHeight);
+    const shortSide=Math.min(window.innerWidth,window.innerHeight);
+    document.body.style.setProperty('--fl-scale',Math.min(longSide/1280,shortSide/600));
+  }
 }
 $('phoneDismiss').addEventListener('click',()=>{
   sessionStorage.setItem('kamille_phone_dismissed','1');
-  $('phoneOverlay').classList.remove('show');
+  updatePhoneOverlay();
 });
 window.addEventListener('resize',updatePhoneOverlay);
 window.addEventListener('orientationchange',updatePhoneOverlay);
