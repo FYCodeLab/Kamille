@@ -2,7 +2,7 @@
 
 [![Read in English](https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7_Read_in_English-012169?style=for-the-badge)](README.md)
 
-Kamille Code LED — un site de programmation pour les utilisateurs. L'utilisateur décrit une idée en français, une IA écrit un programme CircuitPython pour une matrice LED 16x16, et l'utilisateur copie le code sur un ESP32-C3 SuperMini.
+Kamille Code LED est un site de programmation pour les débutants, les enfants, les adolescents et les adultes curieux de robotique et d'ingénierie. L'utilisateur décrit une idée en français, une IA écrit un programme CircuitPython pour une matrice LED 16x16, et l'utilisateur envoie le code sur un ESP32-C3 SuperMini.
 
 Application en ligne : **https://codekamille.netlify.app/** (protégée par mot de passe, voir ci-dessous)
 
