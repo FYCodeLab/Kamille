@@ -90,7 +90,7 @@ L'application s'ouvre sur un écran de verrouillage plein écran : **« Mot de p
 - Lettres majuscules uniquement (A–Z). Tout ce qui est tapé est mis en majuscules, tout ce qui n'est pas A–Z est supprimé. Le serveur compare en majuscules.
 - Vérifié côté serveur dans `chat.js`, et à nouveau dans le worker, avant tout appel à OpenRouter. Mot de passe incorrect = 401, aucun coût.
 - Le mot de passe n'est conservé que dans cet onglet du navigateur (`sessionStorage`). Fermez l'onglet, il se reverrouille.
-- Chaque saisie du mot de passe (déverrouillage, correct ou incorrect) envoie une notification au topic ntfy `kamille-code-0723046e` — le message indique seulement correct/incorrect, l'action et l'heure, jamais le mot de passe. La génération n'envoie aucune notification. Si ntfy est en panne, la vérification du mot de passe fonctionne quand même.
+- Chaque saisie du mot de passe (déverrouillage, correct ou incorrect) envoie une notification à un topic ntfy privé — le message indique seulement correct/incorrect, l'action et l'heure, jamais le mot de passe. La génération n'envoie aucune notification. Si ntfy est en panne, la vérification du mot de passe fonctionne quand même.
 
 ## Variables d'environnement (Netlify, jamais dans le dépôt)
 

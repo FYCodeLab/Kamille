@@ -90,7 +90,7 @@ The app opens with a full-screen lock: **« Mot de passe magique »**.
 - Uppercase letters only (A–Z). Anything typed is turned to uppercase, anything that is not A–Z is stripped out. The server compares in uppercase.
 - Checked server-side in `chat.js`, and again in the worker, before any OpenRouter call. Wrong password = 401, no cost.
 - The password is stored only in that browser tab (`sessionStorage`). Close the tab, it locks again.
-- Every password entry (unlock, correct or incorrect) sends a notification to the ntfy topic `kamille-code-0723046e` — the message says only correct/incorrect, the action and the time, never the password. Generate sends no notification. If ntfy is down, the password check still works.
+- Every password entry (unlock, correct or incorrect) sends a notification to a private ntfy topic — the message says only correct/incorrect, the action and the time, never the password. Generate sends no notification. If ntfy is down, the password check still works.
 
 ## Environment variables (Netlify, never in the repo)
 
