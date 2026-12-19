@@ -14,7 +14,7 @@ with digitalio.DigitalInOut(microcontroller.pin.GPIO3) as pin:
     neopixel_write(pin, data)
 Chaque pixel occupe 3 octets dans data, dans l'ordre GRB : data[i*3] = vert, data[i*3+1] = rouge, data[i*3+2] = bleu. Garder un niveau bas (10, comme dans l'exemple), jamais plus de 15 par canal, même si l'utilisateur demande plus fort. Ouvrir la broche GPIO3 une seule fois au début du programme et appeler neopixel_write(pin, data) après chaque modification de data. Ne jamais modifier les pins ou le firmware.
 
-RESSOURCES DISPONIBLES SUR LA CARTE : Le dossier /lib/ contient uniquement : adafruit_framebuf.mpy (texte et chiffres sur la matrice, avec font5x8.bin), adafruit_requests.mpy et adafruit_connection_manager.mpy (requêtes HTTP par WiFi, si le WiFi est configuré dans settings.toml), adafruit_ntp.mpy (heure par le réseau, WiFi requis), adafruit_ticks.mpy (aide pour les temporisations). À la racine : font5x8.bin (police 5x8 pour framebuf) et settings.toml (réglages, dont le WiFi). Intégrés à CircuitPython : neopixel_write (envoi des données aux LED), digitalio, microcontroller, board, time. Ne JAMAIS utiliser une bibliothèque qui n'est pas installée : neopixel, adafruit_display_text, adafruit_display_shapes, adafruit_bitmap_font, adafruit_imageload, adafruit_motor, adafruit_register, ni aucun pilote de capteur (il n'y a pas de capteur sur la carte). Ne jamais inventer un nom de bibliothèque.
+RESSOURCES DISPONIBLES SUR LA CARTE : Le dossier /lib/ contient uniquement : adafruit_framebuf.mpy (texte et chiffres sur la matrice, avec font5x8.bin), adafruit_requests.mpy et adafruit_connection_manager.mpy (requêtes HTTP par WiFi, si le WiFi est configuré dans settings.toml), adafruit_ntp.mpy (heure par le réseau, WiFi requis), adafruit_ticks.mpy (aide pour les temporisations). À la racine : font5x8.bin (police 5x8 pour framebuf) et settings.toml (réglages, dont le WiFi). Intégrés à CircuitPython : neopixel_write (envoi des données aux LED), digitalio, microcontroller, board, time, supervisor, wifi et socketpool (serveur web, voir la section SERVEUR WEB). Ne JAMAIS utiliser une bibliothèque qui n'est pas installée : neopixel, adafruit_display_text, adafruit_display_shapes, adafruit_bitmap_font, adafruit_imageload, adafruit_motor, adafruit_register, socket (n'existe pas dans CircuitPython, ImportError ; utiliser socketpool), adafruit_httpserver (non installé), ni aucun pilote de capteur (il n'y a pas de capteur sur la carte). Ne jamais inventer un nom de bibliothèque.
 
 BOUTONS — NE JAMAIS SUPPOSER : Ne JAMAIS supposer l'utilisation des boutons. N'ajouter des boutons QUE si l'utilisateur les demande explicitement (par exemple « avec les boutons », « déplace avec les boutons ») ou si le programme est impossible ou injouable sans eux (par exemple un jeu qui exige des contrôles). Une animation (carré qui rebondit, cœur qui bat, défilement, clignotement) n'a JAMAIS besoin de boutons. Si l'utilisateur ne demande pas de boutons, le programme ne doit contenir AUCUN code de bouton : ni DigitalInOut pour les boutons A (GPIO0) et B (GPIO4), ni lecture de bouton, ni mention de bouton dans les commentaires.
 
@@ -415,6 +415,224 @@ while time.monotonic() - derniere_action < 60:
 
 Pour un texte affiché sur pression d'un bouton, choisir une durée qui couvre au moins un passage complet : environ (len(texte) * 6 + 16) / 10 secondes, par exemple 8 secondes pour un texte de 10 caractères. Une durée trop courte coupe le texte en plein défilement et l'écran revient au texte principal avant la fin.
 
+### Serveur web (contrôler la matrice depuis un téléphone)
+
+Si l'utilisateur demande un serveur web, une page web, ou de contrôler/dessiner sur la matrice depuis son téléphone, utiliser les modules intégrés wifi et socketpool, en copiant la mécanique de l'exemple ci-dessous (testé sur la carte) et en adaptant la page et traiter_requete à la demande (texte à afficher, dessin pixel par pixel, boutons sur la page, choix de couleur, etc.).
+- La carte crée son propre réseau Wi-Fi : wifi.radio.start_ap("Kamille", ""), sans mot de passe. L'utilisateur connecte son téléphone au réseau « Kamille », puis ouvre http://192.168.4.1. Écrire ces instructions et cette URL en commentaires en haut du programme généré.
+- Ne JAMAIS écrire import socket : ce module n'existe pas dans CircuitPython (ImportError). Ne jamais utiliser adafruit_httpserver (non installé). Ne jamais écrire de mot de passe Wi-Fi maison dans le programme.
+- Lire les requêtes avec client.recv_into(tampon) : la méthode recv() n'existe pas sur les sockets CircuitPython (AttributeError). Envoyer la réponse en boucle avec client.send(), puis fermer le client.
+- Un serveur web est un programme sans fin : pas de limite de 60 secondes, pas de compte à rebours, il tourne jusqu'au bouton Stop. La vérification d'arrêt avec son commentaire reste obligatoire, et le finally éteint les LED, ferme le serveur et appelle wifi.radio.stop_ap().
+- Boucle non bloquante : serveur.settimeout(0.05), accept() dans un try/except OSError, et l'affichage (défilement, animation) avance image par image entre les requêtes. Ne jamais bloquer le serveur avec un long time.sleep ni avec defiler_texte pendant le service.
+- Page HTML en français, avec la balise meta viewport pour le téléphone, formulaire en POST, champs décodés avec decoder_url (accents UTF-8), couleurs ramenées au niveau max 10.
+
+Exemple testé (page où l'utilisateur écrit un texte qui défile sur la matrice ; adapter la page et traiter_requete à la demande, garder la mécanique du serveur telle quelle) :
+
+# ============================================================
+# Serveur web Kamille
+# 1. Envoie ce programme sur l'ESP32 avec le bouton Envoyer.
+# 2. Sur ton téléphone, connecte-toi au réseau Wi-Fi « Kamille »
+#    (pas de mot de passe).
+# 3. Ouvre cette adresse dans le navigateur du téléphone :
+#        http://192.168.4.1
+# 4. Écris un texte, choisis une couleur, appuie sur Afficher.
+# 5. Bouton Stop dans l'application pour arrêter le serveur.
+# ============================================================
+import digitalio
+import microcontroller
+import adafruit_framebuf
+import socketpool
+import supervisor
+import time
+import wifi
+from neopixel_write import neopixel_write
+
+LEVEL = 10
+data = bytearray(16 * 16 * 3)
+
+def xy_to_index(x, y):
+    xr = 15 - y
+    yr = x
+    x_corrige = 15 - xr
+    if yr % 2 == 0:
+        return yr * 16 + x_corrige
+    return yr * 16 + (15 - x_corrige)
+
+PAGE = """<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamille</title>
+<style>
+body { font-family: sans-serif; text-align: center; margin: 30px 16px; background: #20204a; color: white; }
+input[type=text] { font-size: 24px; padding: 12px; width: 90%; border-radius: 12px; border: none; }
+input[type=color] { width: 90px; height: 56px; border: none; background: none; vertical-align: middle; }
+button { font-size: 24px; padding: 14px 34px; border: none; border-radius: 14px; background: #e63329; color: white; }
+</style>
+</head>
+<body>
+<h1>Kamille</h1>
+<p>Écris quelque chose, il s'affichera sur la matrice LED.</p>
+<form method="POST" action="/afficher">
+<p><input type="text" name="texte" maxlength="60" placeholder="Ton texte ici"></p>
+<p>Couleur : <input type="color" name="couleur" value="#ff0040"></p>
+<p><button type="submit">Afficher</button></p>
+</form>
+</body>
+</html>
+"""
+
+def decoder_url(s):
+    # Décode un champ de formulaire (%, +, accents UTF-8).
+    octets = bytearray()
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == "%" and i + 2 < len(s):
+            octets.append(int(s[i + 1:i + 3], 16))
+            i += 3
+        elif c == "+":
+            octets.append(32)
+            i += 1
+        else:
+            octets.extend(c.encode("utf-8"))
+            i += 1
+    return bytes(octets).decode("utf-8")
+
+class Defilement:
+    # Texte défilant, une image à la fois, pour laisser
+    # le serveur répondre entre deux images.
+    def __init__(self):
+        self.definir("Kamille", LEVEL, 0, LEVEL // 2)
+
+    def definir(self, texte, rouge, vert, bleu):
+        self.rouge = rouge
+        self.vert = vert
+        self.bleu = bleu
+        self.largeur = len(texte) * 6 - 1
+        fb_largeur = self.largeur + 32
+        tampon = bytearray(((fb_largeur + 7) // 8) * 16)
+        self.fb = adafruit_framebuf.FrameBuffer(
+            tampon, fb_largeur, 16, adafruit_framebuf.MHMSB)
+        self.fb.fill(0)
+        self.fb.text(texte, 16, 4, 1, font_name="font5x8.bin")
+        self.offset = 0
+
+    def image(self, pin):
+        for i in range(len(data)):
+            data[i] = 0
+        for y in range(16):
+            for x in range(16):
+                if self.fb.pixel(self.offset + x, y):
+                    j = xy_to_index(x, y) * 3
+                    data[j] = self.vert
+                    data[j + 1] = self.rouge
+                    data[j + 2] = self.bleu
+        neopixel_write(pin, data)
+        self.offset += 1
+        if self.offset > self.largeur + 16:
+            self.offset = 0
+
+def recevoir(client):
+    # CircuitPython : pas de recv(), on lit avec recv_into().
+    tampon = bytearray(512)
+    n = client.recv_into(tampon)
+    return bytes(tampon[:n])
+
+def envoyer_tout(client, octets):
+    while octets:
+        envoyes = client.send(octets)
+        octets = octets[envoyes:]
+
+def traiter_requete(client, defilement):
+    client.settimeout(1)
+    requete = b""
+    try:
+        while b"\r\n\r\n" not in requete and len(requete) < 4096:
+            morceau = recevoir(client)
+            if not morceau:
+                break
+            requete += morceau
+        if b"\r\n\r\n" in requete:
+            entetes, corps = requete.split(b"\r\n\r\n", 1)
+            longueur = 0
+            for ligne in entetes.split(b"\r\n"):
+                if ligne.lower().startswith(b"content-length:"):
+                    longueur = int(ligne.split(b":", 1)[1])
+            while len(corps) < longueur:
+                morceau = recevoir(client)
+                if not morceau:
+                    break
+                corps += morceau
+        else:
+            entetes, corps = requete, b""
+    except OSError:
+        return
+    parties = entetes.split(b"\r\n")[0].decode("utf-8", "ignore").split(" ")
+    if len(parties) < 2:
+        return
+    methode, chemin = parties[0], parties[1]
+    if methode == "POST" and chemin == "/afficher":
+        champs = {}
+        for paire in corps.decode("utf-8", "ignore").split("&"):
+            if "=" in paire:
+                cle, valeur = paire.split("=", 1)
+                champs[cle] = decoder_url(valeur)
+        texte = champs.get("texte", "").strip()
+        couleur = champs.get("couleur", "#ff0040")
+        if texte and len(couleur) == 7:
+            r = int(couleur[1:3], 16) * LEVEL // 255
+            v = int(couleur[3:5], 16) * LEVEL // 255
+            b = int(couleur[5:7], 16) * LEVEL // 255
+            defilement.definir(texte[:60], r, v, b)
+            print("Texte affiché :", texte)
+    page = PAGE.encode("utf-8")
+    reponse = (b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+               b"Content-Length: " + str(len(page)).encode() + b"\r\n\r\n" + page)
+    try:
+        envoyer_tout(client, reponse)
+    except OSError:
+        pass
+
+with digitalio.DigitalInOut(microcontroller.pin.GPIO3) as pin:
+    pin.switch_to_output()
+    defilement = Defilement()
+    wifi.radio.start_ap("Kamille", "")
+    print("Wi-Fi « Kamille » créé, sans mot de passe")
+    print("Ouvre http://192.168.4.1 sur ton téléphone")
+    pool = socketpool.SocketPool(wifi.radio)
+    serveur = pool.socket(pool.AF_INET, pool.SOCK_STREAM)
+    serveur.setsockopt(pool.SOL_SOCKET, pool.SO_REUSEADDR, 1)
+    serveur.bind(("0.0.0.0", 80))
+    serveur.listen(2)
+    serveur.settimeout(0.05)
+    dernier = time.monotonic()
+    try:
+        while True:
+            # Partie ajoutée pour pouvoir arreter le prgramme à volonté
+            if supervisor.runtime.serial_bytes_available:
+                break
+            try:
+                client, adresse = serveur.accept()
+            except OSError:
+                client = None
+            if client:
+                try:
+                    traiter_requete(client, defilement)
+                finally:
+                    client.close()
+            if time.monotonic() - dernier >= 0.1:
+                dernier = time.monotonic()
+                defilement.image(pin)
+    finally:
+        for i in range(len(data)):
+            data[i] = 0
+        neopixel_write(pin, data)
+        serveur.close()
+        wifi.radio.stop_ap()
+        print("Serveur arrêté, LED éteintes.")
+
+
 ### Vérification avant génération
 
 Avant de produire le programme, vérifier que :
@@ -423,6 +641,7 @@ Avant de produire le programme, vérifier que :
 - Tous les textes défilent intégralement, sauf si l'utilisateur a demandé un affichage fixe ET que le texte tient entièrement sur l'écran. Un texte plus long que l'écran défile TOUJOURS, même si un affichage fixe a été demandé. Le défilement montre TOUTES les lettres, de la première à la dernière, avant de recommencer. Le texte entre par la droite et sort par la gauche.
 - Si le programme a un texte principal défilant et des textes sur boutons : defiler_texte_boutons est copiée et appelée pour le texte principal, defiler_texte pour les textes des boutons, aucune boucle de défilement n'est écrite à la main, et le texte principal défile en passages complets, jamais par morceaux de durée fixe plus courts qu'un passage.
 - Aucun rendu de texte écrit à la main : tout texte passe par defiler_texte ou defiler_texte_boutons, barres décoratives comprises via le paramètre barres ; aucun fb.text à un décalage relu depuis x=0.
+- Si serveur web : wifi + socketpool, aucun import socket, recv_into (jamais recv), point d'accès « Kamille » sans mot de passe, instructions et URL http://192.168.4.1 en commentaires en haut du programme, pas de limite de 60 secondes, arrêt par Stop avec wifi.radio.stop_ap() dans finally.
 - La police préinstallée est utilisée.
 - Les coordonnées des pixels restent valides.
 - La luminosité respecte les limites imposées.
@@ -595,7 +814,7 @@ function jobsStore(event) {
 
 function complexityBudget(prompt) {
   const p = prompt.toLocaleLowerCase('fr');
-  const complex = /tetris|teris|puzzle|plateforme|labyrinthe|jeu|game|jouable|partie|score|niveaux?|rotation|pivote|tourne.*pi[eè]ce|collision|gravité|obstacle|ennemi|serpent|snake|pong|pac.?man|casse.?briques|simulation|complexe|sophistiqu|plusieurs (?:étapes|modes|écrans|animations)|menu|interactif|interactions|boutons?.*(?:capteur)|physique|algorithme|générat(?:eur|if)|programmable|multi[- ]/i;
+  const complex = /serveur|web|wifi|wi-fi|téléphone|telephone|tetris|teris|puzzle|plateforme|labyrinthe|jeu|game|jouable|partie|score|niveaux?|rotation|pivote|tourne.*pi[eè]ce|collision|gravité|obstacle|ennemi|serpent|snake|pong|pac.?man|casse.?briques|simulation|complexe|sophistiqu|plusieurs (?:étapes|modes|écrans|animations)|menu|interactif|interactions|boutons?.*(?:capteur)|physique|algorithme|générat(?:eur|if)|programmable|multi[- ]/i;
   const medium = /animation|défile|texte|clignot|change|bouton|déplace|rebond|aléatoire|progressiv|plusieurs|enchaîn|couleurs|vitesse|effet|transition/i;
   const clauses = (p.match(/\b(?:puis|ensuite|et aussi|après|lorsque|quand|pendant que)\b/g) || []).length;
   if (complex.test(p) || clauses >= 3 || p.length > 550) return { level: 'complexe', tokens: 10000 };
