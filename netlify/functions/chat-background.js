@@ -265,7 +265,7 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 - Utiliser la méthode \`fb.text()\` avec la police \`font5x8.bin\`.
 - Utiliser la méthode \`fb.pixel(x, y)\` pour lire les pixels du framebuffer plutôt que de manipuler directement ses bits.
 - Effacer le framebuffer avant de dessiner chaque nouvelle image.
-- Pour faire défiler un texte, ne JAMAIS écrire sa propre boucle de défilement : copier telle quelle la fonction defiler_texte ci-dessous et l'appeler. Elle fait entrer le texte par la droite, le fait sortir par la gauche, montre toutes les lettres, et respecte la durée et la demande d'arrêt. Écrire son propre défilement est la cause des textes qui ne défilent pas, qui partent dans le mauvais sens ou qui sont coupés : c'est interdit. defiler_texte est bloquante et ne surveille pas les boutons : si un texte principal doit défiler pendant que les boutons doivent pouvoir réagir (texte principal plus un texte par bouton, couleur qui change à chaque passage), utiliser defiler_texte_boutons pour le texte principal, voir ci-dessous. Ne jamais faire défiler le texte principal par morceaux de durée fixe (par exemple 8 secondes) : un passage complet d'un texte de N caractères prend environ (N * 6 + 16) / 10 secondes, donc un morceau plus court coupe le texte en plein défilement puis le recommence au début, sans jamais montrer la fin.
+- Pour faire défiler un texte, ne JAMAIS écrire sa propre boucle de défilement : copier telle quelle la fonction defiler_texte ci-dessous et l'appeler. Elle fait entrer le texte par la droite, le fait sortir par la gauche, montre toutes les lettres, et respecte la durée et la demande d'arrêt. Écrire son propre défilement est la cause des textes qui ne défilent pas, qui partent dans le mauvais sens ou qui sont coupés : c'est interdit. defiler_texte est bloquante et ne surveille pas les boutons : si un texte principal doit défiler pendant que les boutons doivent pouvoir réagir (texte principal plus un texte par bouton, couleur qui change à chaque passage), utiliser defiler_texte_boutons pour le texte principal, voir ci-dessous. Ne jamais faire défiler le texte principal par morceaux de durée fixe (par exemple 8 secondes) : un passage complet d'un texte de N caractères prend environ (N * 6 + 16) / 10 secondes, donc un morceau plus court coupe le texte en plein défilement puis le recommence au début, sans jamais montrer la fin. Ne jamais écrire le texte dans un framebuffer à un décalage (par exemple fb.text(texte, 16, 4, ...)) puis relire les pixels depuis x=0 avec fb.pixel(x, y) : on copie alors la zone vide à gauche du texte et le texte ne s'affiche pas. Tout texte passe par defiler_texte ou defiler_texte_boutons, même si l'utilisateur demande des barres ou une décoration en haut et en bas : dans ce cas, passer les couleurs des barres au paramètre barres de la fonction, ne pas écrire son propre rendu de texte.
 - Ne jamais afficher un texte plus large que 16 pixels en fixe dans un grand framebuffer en ne copiant que les 16 premières colonnes : le texte serait coupé, on ne verrait que ses premières lettres. Un texte plus large que l'écran défile toujours, avec defiler_texte ou defiler_texte_boutons.
 - Texte fixe, seulement si l'utilisateur le demande explicitement ET que la largeur calculée est inférieure ou égale à 16 : x_start = (16 - largeur) // 2. Ce x_start n'est jamais négatif. Si la largeur dépasse 16, le texte défile avec defiler_texte, même si un affichage fixe a été demandé.
 - Convertir les coordonnées du framebuffer en indices LED avec la fonction \`xy_to_index(x, y)\` imposée par les consignes matérielles.
@@ -274,12 +274,15 @@ Utiliser adafruit_framebuf pour dessiner les lettres, chiffres et messages. Ne p
 
 ### Fonction de défilement à copier telle quelle
 
-Copier cette fonction exactement, sans la modifier, après la définition de pin, data et xy_to_index. Elle suppose pin, data, xy_to_index, neopixel_write, adafruit_framebuf, time et supervisor déjà définis ou importés. Les trois valeurs de couleur sont rouge, vert, bleu, chacune entre 0 et level. Exemples d'appel : defiler_texte("BONJOUR", level, 0, 0, 60) fait défiler BONJOUR en rouge pendant 60 secondes ; pour un texte affiché sur pression d'un bouton, une durée courte suffit, par exemple defiler_texte("PAUL", level, level, 0, 6) pour PAUL en jaune. Si la fonction renvoie True, l'utilisateur a demandé l'arrêt : sortir du programme proprement (les LED sont éteintes par le bloc finally). Pour un défilement sans fin, seulement si l'utilisateur demande explicitement de ne pas s'arrêter, appeler avec duree=None, par exemple defiler_texte("BONJOUR", level, 0, 0, None) : pas de compte à rebours, arrêt uniquement par le bouton Stop.
+Copier cette fonction exactement, sans la modifier, après la définition de pin, data et xy_to_index. Elle suppose pin, data, xy_to_index, neopixel_write, adafruit_framebuf, time et supervisor déjà définis ou importés. Les trois valeurs de couleur sont rouge, vert, bleu, chacune entre 0 et level. Exemples d'appel : defiler_texte("BONJOUR", level, 0, 0, 60) fait défiler BONJOUR en rouge pendant 60 secondes ; pour un texte affiché sur pression d'un bouton, une durée courte suffit, par exemple defiler_texte("PAUL", level, level, 0, 6) pour PAUL en jaune. Si la fonction renvoie True, l'utilisateur a demandé l'arrêt : sortir du programme proprement (les LED sont éteintes par le bloc finally). Pour un défilement sans fin, seulement si l'utilisateur demande explicitement de ne pas s'arrêter, appeler avec duree=None, par exemple defiler_texte("BONJOUR", level, 0, 0, None) : pas de compte à rebours, arrêt uniquement par le bouton Stop. Si l'utilisateur demande des barres colorées en haut et en bas pendant le défilement, appeler defiler_texte avec barres=[(level, 0, 0), (0, level, 0), (0, 0, level), (level, level, 0)] par exemple : les barres occupent les 2 lignes du haut et les 2 lignes du bas, le texte défile entre les deux.
 
-def defiler_texte(texte, rouge, vert, bleu, duree=60):
+def defiler_texte(texte, rouge, vert, bleu, duree=60, barres=None):
     # Fait défiler le texte de droite à gauche sur la matrice 16x16.
     # Renvoie True si l'utilisateur a demandé l'arrêt, sinon False.
     # duree=None : défilement sans fin, jusqu'à l'arrêt par l'utilisateur.
+    # barres : liste de couleurs (rouge, vert, bleu) pour des barres
+    # décoratives sur les 2 lignes du haut et les 2 lignes du bas,
+    # une couleur par colonne en boucle. None = pas de barres.
     largeur = len(texte) * 6 - 1
     fb_largeur = largeur + 32
     tampon = bytearray(((fb_largeur + 7) // 8) * 16)
@@ -300,6 +303,14 @@ def defiler_texte(texte, rouge, vert, bleu, duree=60):
                 print("Extinction dans", reste, "s")
         for i in range(len(data)):
             data[i] = 0
+        if barres:
+            for x in range(16):
+                br, bv, bb = barres[x % len(barres)]
+                for y_bar in (0, 1, 14, 15):
+                    j = xy_to_index(x, y_bar) * 3
+                    data[j] = bv
+                    data[j + 1] = br
+                    data[j + 2] = bb
         for y in range(16):
             for x in range(16):
                 if fb.pixel(offset + x, y):
@@ -318,7 +329,7 @@ def defiler_texte(texte, rouge, vert, bleu, duree=60):
 
 Quand un texte principal doit défiler en continu (par exemple en changeant de couleur à chaque passage) et que les boutons A et B doivent pouvoir afficher chacun leur texte, le programme DOIT copier aussi cette fonction exactement, sans la modifier, et la boucle principale DOIT appeler defiler_texte_boutons pour le texte principal, comme dans l'exemple ci-dessous. Écrire sa propre boucle de défilement pour le texte principal est interdit, même pour surveiller les boutons ou changer de couleur : cette fonction fait déjà les deux, et une boucle écrite à la main coupe le texte en plein défilement, par exemple en défilant par morceaux de 8 secondes alors qu'un passage complet prend plus longtemps. Elle suppose pin, data, xy_to_index, bouton_A, bouton_B, neopixel_write, adafruit_framebuf, time et supervisor déjà définis ou importés. couleurs est une liste de (rouge, vert, bleu), une couleur par passage, en boucle. Elle renvoie "A", "B" ou "AB" dès qu'un bouton est appuyé, "stop" si l'utilisateur demande l'arrêt, ou None si la durée est écoulée. Avec duree=None, elle défile sans fin jusqu'à un appui ou l'arrêt.
 
-def defiler_texte_boutons(texte, couleurs, duree=60):
+def defiler_texte_boutons(texte, couleurs, duree=60, barres=None):
     # Fait défiler le texte de droite à gauche, en changeant de couleur à
     # chaque passage (couleurs = liste de (rouge, vert, bleu)).
     # Surveille les boutons A et B pendant le défilement.
@@ -360,6 +371,14 @@ def defiler_texte_boutons(texte, couleurs, duree=60):
         rouge, vert, bleu = couleurs[couleur_index % len(couleurs)]
         for i in range(len(data)):
             data[i] = 0
+        if barres:
+            for x in range(16):
+                br, bv, bb = barres[x % len(barres)]
+                for y_bar in (0, 1, 14, 15):
+                    j = xy_to_index(x, y_bar) * 3
+                    data[j] = bv
+                    data[j + 1] = br
+                    data[j + 2] = bb
         for y in range(16):
             for x in range(16):
                 if fb.pixel(offset + x, y):
@@ -403,6 +422,7 @@ Avant de produire le programme, vérifier que :
 - Pour chaque texte, la largeur a été calculée (caractères × 6 − 1) et comparée à 16 ; tout texte de plus de 16 pixels défile, sans exception, et aucun texte de plus de 16 pixels n'est affiché fixe avec un x_start négatif.
 - Tous les textes défilent intégralement, sauf si l'utilisateur a demandé un affichage fixe ET que le texte tient entièrement sur l'écran. Un texte plus long que l'écran défile TOUJOURS, même si un affichage fixe a été demandé. Le défilement montre TOUTES les lettres, de la première à la dernière, avant de recommencer. Le texte entre par la droite et sort par la gauche.
 - Si le programme a un texte principal défilant et des textes sur boutons : defiler_texte_boutons est copiée et appelée pour le texte principal, defiler_texte pour les textes des boutons, aucune boucle de défilement n'est écrite à la main, et le texte principal défile en passages complets, jamais par morceaux de durée fixe plus courts qu'un passage.
+- Aucun rendu de texte écrit à la main : tout texte passe par defiler_texte ou defiler_texte_boutons, barres décoratives comprises via le paramètre barres ; aucun fb.text à un décalage relu depuis x=0.
 - La police préinstallée est utilisée.
 - Les coordonnées des pixels restent valides.
 - La luminosité respecte les limites imposées.
