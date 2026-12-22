@@ -46,7 +46,7 @@ User's idea (French, max 2000 chars)
 
 The LLM gets exactly two messages, and no memory. Every Generate is fresh:
 
-1. **System message** — a fixed French system prompt, about 31,000 characters, held server-side in `netlify/functions/chat-background.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, ten reference drawings, a ready-made text-scrolling function, and a safety refusal: unsuitable requests are refused with exactly « Bien essayé, mais aujourd'hui c'est non ! », no code.
+1. **System message** — a fixed French system prompt (v2), about 36,000 characters, held server-side in `netlify/functions/chat-background.js`, never in the browser. It defines the fixed hardware, the `xy_to_index` serpentine mapping, the 60 second timer with extinction, the button rules, ten reference drawings, a non-blocking text-scrolling engine, a web server section (open « Kamille » access point, http://192.168.4.1), and a safety refusal: unsuitable requests return a short valid program that prints « Bien essayé, mais aujourd'hui c'est non ! » and displays nothing on the LEDs.
 2. **User message** — the user's typed prompt, verbatim, trimmed, max 2000 characters. Nothing else is sent: no previous prompts, no code from the editor, no image, no password, no name.
 
 Settings: `temperature: 0.2`, `max_completion_tokens` 3,000 simple / 6,000 intermediate / 10,000 complex, decided by keywords in the prompt. The user chooses the model in a dropdown; only these 6 models are allowed:
