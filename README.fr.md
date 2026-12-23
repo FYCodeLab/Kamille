@@ -24,19 +24,19 @@ Ouvrez l'application en ligne et déverrouillez-la avec le mot de passe magique,
 
 ## Vidéos
 
-Trois courtes vidéos expliquent le kit. Cliquez sur une image pour regarder la vidéo. Chaque dossier vidéo dans `assets/videos/` contient aussi sa source Remotion dans un sous-dossier `source/`.
+Trois courtes vidéos expliquent le kit. Elles défilent ci-dessous en aperçu animé ; cliquez sur l'une d'elles pour ouvrir le mp4 complet. Chaque dossier vidéo dans `assets/videos/` contient aussi sa source Remotion dans un sous-dossier `source/`.
 
 1. **C'est quoi, l'ESP32 ?** (21 s)
 
-[![C'est quoi, l'ESP32 ?](assets/videos/01-esp32-cerveau/poster.jpg)](assets/videos/01-esp32-cerveau/ESP32_cerveau.mp4)
+[![C'est quoi, l'ESP32 ?](assets/videos/01-esp32-cerveau/preview.gif)](assets/videos/01-esp32-cerveau/ESP32_cerveau.mp4)
 
 2. **Comment brancher l'écran LED à l'ESP32** (37 s)
 
-[![Comment brancher l'écran LED à l'ESP32](assets/videos/02-branchement-ecran/poster.jpg)](assets/videos/02-branchement-ecran/Branchement_K1000_V3.mp4)
+[![Comment brancher l'écran LED à l'ESP32](assets/videos/02-branchement-ecran/preview.gif)](assets/videos/02-branchement-ecran/Branchement_K1000_V3.mp4)
 
 3. **Contenu et montage du kit** (20 s)
 
-[![Contenu et montage du kit](assets/videos/03-contenu-montage-kit/poster.jpg)](assets/videos/03-contenu-montage-kit/K1000_V5.mp4)
+[![Contenu et montage du kit](assets/videos/03-contenu-montage-kit/preview.gif)](assets/videos/03-contenu-montage-kit/K1000_V5.mp4)
 
 ## Matériel
 
