@@ -1,0 +1,1 @@
+Rendu : python render.py (Node.js, CairoSVG, FFmpeg). Remotion : npm install puis npm start. Aucun texte ni audio.

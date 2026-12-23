@@ -1,0 +1,1 @@
+V5 sans texte. Rendu fourni : node + Python (cairosvg) + ffmpeg, via python render.py. Le projet Remotion utilise la même scène SVG (npm install puis npm run render), non testé ici.

@@ -22,6 +22,22 @@ Ouvrez l'application en ligne et déverrouillez-la avec le mot de passe magique,
 4. Cliquez sur « Envoyer sur l'ESP32 » pour envoyer le programme sur la carte. Il démarre aussitôt sur la matrice LED.
 5. Appuyez sur Play pour le relancer, sur Stop pour l'arrêter et éteindre les LED. Pendant qu'un programme tourne, le code ne peut pas être modifié ; arrêtez-le d'abord.
 
+## Vidéos
+
+Trois courtes vidéos expliquent le kit. Cliquez sur une image pour regarder la vidéo. Chaque dossier vidéo dans `assets/videos/` contient aussi sa source Remotion dans un sous-dossier `source/`.
+
+1. **C'est quoi, l'ESP32 ?** (21 s)
+
+[![C'est quoi, l'ESP32 ?](assets/videos/01-esp32-cerveau/poster.jpg)](assets/videos/01-esp32-cerveau/ESP32_cerveau.mp4)
+
+2. **Comment brancher l'écran LED à l'ESP32** (37 s)
+
+[![Comment brancher l'écran LED à l'ESP32](assets/videos/02-branchement-ecran/poster.jpg)](assets/videos/02-branchement-ecran/Branchement_K1000_V3.mp4)
+
+3. **Contenu et montage du kit** (20 s)
+
+[![Contenu et montage du kit](assets/videos/03-contenu-montage-kit/poster.jpg)](assets/videos/03-contenu-montage-kit/K1000_V5.mp4)
+
 ## Matériel
 
 ![Câblage ESP32-C3 SuperMini : matrice LED 16x16 sur GPIO3, bouton A sur GPIO0, bouton B sur GPIO4](assets/wiring-diagram.png)
@@ -116,6 +132,7 @@ L'application s'ouvre sur un écran de verrouillage plein écran : **« Mot de p
 | `assets/wiring-diagram.png` | Schéma de câblage complet, section Matériel de ce README |
 | `assets/app-screenshot.png` | Capture d'écran de l'application, section Mode d'emploi de ce README |
 | `assets/kamille-system.jpg` | Photo du système (ordinateur portable et matrice LED encadrée), en haut de ce README |
+| `assets/videos/` | Trois vidéos explicatives (ESP32, branchement, montage du kit), chacune avec son image d'aperçu et sa source Remotion dans son sous-dossier `source/` |
 | `assets/pip.webp`, `assets/pip-padlock.webp` | Images de la mascotte (en-tête, page de mot de passe) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / icône de l'application |
 | `llmcompare.htm` | Une page qui envoie le même prompt à 6 modèles, du moins cher au plus cher, avec nombre de tokens et prix |

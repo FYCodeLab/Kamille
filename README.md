@@ -22,6 +22,22 @@ Open the live app and unlock it with the magic password, then:
 4. Click « Envoyer sur l'ESP32 » to send the program to the board. It starts running on the LED matrix straight away.
 5. Press Play to run it again, Stop to stop it and turn the LEDs off. While a program runs, the code cannot be edited; stop it first.
 
+## Videos
+
+Three short videos (in French) explain the kit. Click an image to watch the video. Each video folder in `assets/videos/` also contains its Remotion source in a `source/` subfolder.
+
+1. **What is the ESP32?** (21 s)
+
+[![What is the ESP32?](assets/videos/01-esp32-cerveau/poster.jpg)](assets/videos/01-esp32-cerveau/ESP32_cerveau.mp4)
+
+2. **How to connect the LED screen to the ESP32** (37 s)
+
+[![How to connect the LED screen to the ESP32](assets/videos/02-branchement-ecran/poster.jpg)](assets/videos/02-branchement-ecran/Branchement_K1000_V3.mp4)
+
+3. **Kit contents and assembly** (20 s)
+
+[![Kit contents and assembly](assets/videos/03-contenu-montage-kit/poster.jpg)](assets/videos/03-contenu-montage-kit/K1000_V5.mp4)
+
 ## Hardware
 
 ![ESP32-C3 SuperMini wiring: 16x16 LED matrix on GPIO3, button A on GPIO0, button B on GPIO4](assets/wiring-diagram.png)
@@ -116,6 +132,7 @@ Set them in Netlify: Site configuration → Environment variables, then redeploy
 | `assets/wiring-diagram.png` | Full wiring diagram, Hardware section of this README |
 | `assets/app-screenshot.png` | Screenshot of the app, How to use section of this README |
 | `assets/kamille-system.jpg` | Photo of the system (laptop and framed LED matrix), top of this README |
+| `assets/videos/` | Three explainer videos (ESP32, wiring, kit assembly), each with poster image and Remotion source in its `source/` subfolder |
 | `assets/pip.webp`, `assets/pip-padlock.webp` | Mascot images (header, password page) |
 | `assets/favicon.ico`, `assets/pip-icon.png` | Favicon / app icon |
 | `llmcompare.htm` | One page sending the same prompt to 6 LLMs, cheapest first, with token count and price |
