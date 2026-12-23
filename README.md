@@ -24,7 +24,7 @@ Open the live app and unlock it with the magic password, then:
 
 ## Videos
 
-Three short videos (in French) explain the kit. They play below as animated previews; click one to open the full mp4. Each video folder in `assets/videos/` also contains its Remotion source in a `source/` subfolder.
+Three short videos (in French) explain the kit. They play below as animated previews; click one to open the full mp4, or watch all three with player controls on the [videos page](https://fycodelab.github.io/Kamille/videos.html). Each video folder in `assets/videos/` also contains its Remotion source in a `source/` subfolder.
 
 1. **What is the ESP32?** (21 s)
 

@@ -24,7 +24,7 @@ Ouvrez l'application en ligne et déverrouillez-la avec le mot de passe magique,
 
 ## Vidéos
 
-Trois courtes vidéos expliquent le kit. Elles défilent ci-dessous en aperçu animé ; cliquez sur l'une d'elles pour ouvrir le mp4 complet. Chaque dossier vidéo dans `assets/videos/` contient aussi sa source Remotion dans un sous-dossier `source/`.
+Trois courtes vidéos expliquent le kit. Elles défilent ci-dessous en aperçu animé ; cliquez sur l'une d'elles pour ouvrir le mp4 complet, ou regardez les trois avec les contrôles du lecteur sur la [page vidéos](https://fycodelab.github.io/Kamille/videos.html). Chaque dossier vidéo dans `assets/videos/` contient aussi sa source Remotion dans un sous-dossier `source/`.
 
 1. **C'est quoi, l'ESP32 ?** (21 s)
 
