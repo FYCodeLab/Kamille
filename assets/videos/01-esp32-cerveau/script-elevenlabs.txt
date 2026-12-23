@@ -1,0 +1,12 @@
+Vidéo 1 — C'est quoi, l'ESP32 ? (ESP32_cerveau.mp4)
+Voix : Troy — Cartoon Hero (ElevenLabs, modèle eleven_v4), générée le 23 décembre 2026.
+Fichier audio : voix-troy-elevenlabs.mp3 (22,7 s), monté sur la vidéo (dernière image gelée pour la phrase de conclusion).
+
+Script copié-collé dans ElevenLabs (tags d'émotion pour le modèle v3) :
+
+[excited] Salut ! Moi, c'est l'E S P 32, le cerveau du kit K1000 !
+[confident] Cette puce, au centre, exécute ton programme des millions de fois par seconde.
+[curious] Mes broches dorées me connectent aux LED, aux boutons et aux capteurs.
+[happy] Mon antenne rouge me fait parler en Wi-Fi et en Bluetooth, sans fil !
+[calm] Et ma prise U S B C m'alimente et reçoit tes programmes.
+[excited] Petit, mais malin. À toi de me donner des idées !

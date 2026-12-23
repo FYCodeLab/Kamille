@@ -26,7 +26,7 @@ Open the live app and unlock it with the magic password, then:
 
 Three short videos (in French) explain the kit. They play below as animated previews; click one to watch it with player controls on the [videos page](https://fycodelab.github.io/Kamille/videos.html). Each video folder in `assets/videos/` also contains its Remotion source in a `source/` subfolder.
 
-1. **What is the ESP32?** (21 s)
+1. **What is the ESP32?** (23 s, French voice: Troy, ElevenLabs; script and mp3 in `assets/videos/01-esp32-cerveau/`)
 
 [![What is the ESP32?](assets/videos/01-esp32-cerveau/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#esp32)
 

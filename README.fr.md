@@ -26,7 +26,7 @@ Ouvrez l'application en ligne et déverrouillez-la avec le mot de passe magique,
 
 Trois courtes vidéos expliquent le kit. Elles défilent ci-dessous en aperçu animé ; cliquez sur l'une d'elles pour la regarder avec les contrôles du lecteur sur la [page vidéos](https://fycodelab.github.io/Kamille/videos.html). Chaque dossier vidéo dans `assets/videos/` contient aussi sa source Remotion dans un sous-dossier `source/`.
 
-1. **C'est quoi, l'ESP32 ?** (21 s)
+1. **C'est quoi, l'ESP32 ?** (23 s, voix française : Troy, ElevenLabs ; script et mp3 dans `assets/videos/01-esp32-cerveau/`)
 
 [![C'est quoi, l'ESP32 ?](assets/videos/01-esp32-cerveau/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#esp32)
 
