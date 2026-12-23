@@ -24,19 +24,19 @@ Open the live app and unlock it with the magic password, then:
 
 ## Videos
 
-Three short videos (in French) explain the kit. They play below as animated previews; click one to open the full mp4, or watch all three with player controls on the [videos page](https://fycodelab.github.io/Kamille/videos.html). Each video folder in `assets/videos/` also contains its Remotion source in a `source/` subfolder.
+Three short videos (in French) explain the kit. They play below as animated previews; click one to watch it with player controls on the [videos page](https://fycodelab.github.io/Kamille/videos.html). Each video folder in `assets/videos/` also contains its Remotion source in a `source/` subfolder.
 
 1. **What is the ESP32?** (21 s)
 
-[![What is the ESP32?](assets/videos/01-esp32-cerveau/preview.gif)](assets/videos/01-esp32-cerveau/ESP32_cerveau.mp4)
+[![What is the ESP32?](assets/videos/01-esp32-cerveau/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#esp32)
 
 2. **How to connect the LED screen to the ESP32** (37 s)
 
-[![How to connect the LED screen to the ESP32](assets/videos/02-branchement-ecran/preview.gif)](assets/videos/02-branchement-ecran/Branchement_K1000_V3.mp4)
+[![How to connect the LED screen to the ESP32](assets/videos/02-branchement-ecran/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#branchement)
 
 3. **Kit contents and assembly** (20 s)
 
-[![Kit contents and assembly](assets/videos/03-contenu-montage-kit/preview.gif)](assets/videos/03-contenu-montage-kit/K1000_V5.mp4)
+[![Kit contents and assembly](assets/videos/03-contenu-montage-kit/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#montage)
 
 ## Hardware
 
