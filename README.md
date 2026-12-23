@@ -30,7 +30,7 @@ Three short videos (in French) explain the kit. They play below as animated prev
 
 [![What is the ESP32?](assets/videos/01-esp32-cerveau/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#esp32)
 
-2. **How to connect the LED screen to the ESP32** (37 s)
+2. **How to connect the LED screen to the ESP32** (43 s)
 
 [![How to connect the LED screen to the ESP32](assets/videos/02-branchement-ecran/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#branchement)
 

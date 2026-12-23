@@ -30,7 +30,7 @@ Trois courtes vidéos expliquent le kit. Elles défilent ci-dessous en aperçu a
 
 [![C'est quoi, l'ESP32 ?](assets/videos/01-esp32-cerveau/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#esp32)
 
-2. **Comment brancher l'écran LED à l'ESP32** (37 s)
+2. **Comment brancher l'écran LED à l'ESP32** (43 s)
 
 [![Comment brancher l'écran LED à l'ESP32](assets/videos/02-branchement-ecran/preview.gif)](https://fycodelab.github.io/Kamille/videos.html#branchement)
 

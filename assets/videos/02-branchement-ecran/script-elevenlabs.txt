@@ -1,0 +1,12 @@
+Vidéo 2 — Comment brancher l'écran LED à l'ESP32 (Branchement_K1000_V3.mp4)
+Voix : Dave — Apologistic, Gentle and Quiet (ElevenLabs, modèle eleven_v4), générée le 23 décembre 2026.
+Fichier audio : voix-dave-elevenlabs.mp3 (42,7 s), monté sur la vidéo ralentie uniformément de 37 s à 42,7 s pour garder la synchronisation.
+
+Script copié-collé dans ElevenLabs (tags d'émotion pour le modèle v3) :
+
+[excited] Voici ma matrice de LED : deux cent cinquante-six petites lumières qui n'attendent que tes dessins ! Pour la brancher sur moi, il faut seulement trois fils.
+[calm] D'abord, le fil noir : il relie le G N D de la matrice à mon G N D. C'est la masse, le point commun de tout le circuit.
+[confident] Ensuite, le fil rouge : du cinq volts de la matrice à mon cinq volts. C'est lui qui apporte l'énergie pour allumer les LED.
+[curious] Puis le fil vert, le plus malin : il relie le D I N de la matrice à ma broche G P I O 3. C'est par là que voyagent tes dessins, pixel par pixel.
+[happy] Entre les deux, on glisse une petite résistance de trois cent trente ohms. Elle protège le signal et garde tout le monde en bonne santé.
+[excited] Trois fils, une résistance, et... lumière ! À toi de dessiner en couleurs !
