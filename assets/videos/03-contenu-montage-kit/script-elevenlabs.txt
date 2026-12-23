@@ -1,0 +1,9 @@
+Vidéo 3 — Contenu et montage du kit (K1000_V5.mp4)
+Voix : Hope — upbeat and clear (ElevenLabs, modèle eleven_v4), générée le 23 décembre 2026.
+Fichier audio : voix-hope-elevenlabs.mp3 (19,1 s), monté sur la vidéo de 20 s.
+
+Script copié-collé dans ElevenLabs (tags d'émotion pour le modèle v3) :
+
+[excited] Dans le kit, tout est là : un cadre en bois, ma matrice de LED, deux boutons, et moi, l'E S P 32 !
+[calm] On pose la matrice dans le cadre, on clipse les boutons en haut, et on me branche en bas, avec les trois fils.
+[happy] Un câble U S B vers l'ordinateur, un programme, et le cœur s'allume. Montage terminé, à toi de créer !
